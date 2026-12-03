@@ -552,6 +552,12 @@
       background: #334155;
     }
 
+    .action-btn.is-active {
+      background: var(--accent-btn);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
     .status-msg {
       font-size: 12px;
       color: #4ade80;
@@ -767,6 +773,7 @@
           </button>
           <div class="acc-panel">
             <div class="btn-row">
+              <button id="toggleAutoCycleBtn" type="button" class="action-btn secondary">全プレビュー自動再生（開始/停止）</button>
               <button id="togglePreviewEqBtn" type="button" class="action-btn secondary">地震プレビュー（開始/停止）</button>
               <button id="nextPreviewChunkBtn" type="button" class="action-btn secondary">次の表示へ</button>
               <button id="togglePreviewTelopBtn" type="button" class="action-btn secondary">警報テロップ（切替）</button>
@@ -869,6 +876,7 @@
       pvChunkMeta: document.getElementById('pvChunkMeta'),
       pvChipWrap: document.getElementById('pvChipWrap'),
       pvChip: document.getElementById('pvChip'),
+      toggleAutoCycleBtn: document.getElementById('toggleAutoCycleBtn'),
       togglePreviewEqBtn: document.getElementById('togglePreviewEqBtn'),
       nextPreviewChunkBtn: document.getElementById('nextPreviewChunkBtn'),
       togglePreviewTelopBtn: document.getElementById('togglePreviewTelopBtn'),
@@ -929,6 +937,14 @@
     let pvChunkIndex = 0;
     let pvAutoTimer = null;
     let pvChipIdx = 0;
+    let isAutoCycleRunning = false;
+
+    function syncAutoCycleButton() {
+      els.toggleAutoCycleBtn.classList.toggle('is-active', isAutoCycleRunning);
+      els.toggleAutoCycleBtn.textContent = isAutoCycleRunning
+        ? '全プレビュー自動再生中（クリックで停止）'
+        : '全プレビュー自動再生（開始/停止）';
+    }
 
     function escapeHtml(str) {
       return String(str)
@@ -1173,8 +1189,74 @@
       }
     }
 
+    function stopFullPreviewCycle(resetToNone = false) {
+      isAutoCycleRunning = false;
+      syncAutoCycleButton();
+      stopPreviewAutoTimer();
+      if (resetToNone) {
+        pvTelopMode = 'none';
+        pvChunkIndex = 0;
+        renderLivePreview(readConfig(), false);
+      }
+    }
+
+    function startFullPreviewCycle() {
+      stopPreviewAutoTimer();
+      isAutoCycleRunning = true;
+      syncAutoCycleButton();
+
+      const cfg = readConfig();
+      const isEqVertical = cfg.earthquakeVerticalLeft;
+      const eqChunks = buildSampleEarthquakeChunks(cfg, isEqVertical);
+      const chunkMs = Math.max(10, Number(cfg.chunkSec) || 10) * 1000;
+      const warnMs = Math.max(10, Number(cfg.duration) || 12) * 1000;
+      const chipMs = Math.max(2, Number(cfg.rotateSec) || 5) * 1000;
+
+      const runChipStep = () => {
+        if (!isAutoCycleRunning) return;
+        pvTelopMode = 'none';
+        pvChunkIndex = 0;
+        pvChipIdx += 1;
+        renderLivePreview(readConfig(), false);
+        els.pvChunkMeta.textContent = `自動再生 [3/3 市町村チップ]（${Math.round(chipMs / 1000)}秒後に地震へループ）`;
+        pvAutoTimer = setTimeout(runEarthquakeStep, chipMs);
+      };
+
+      const runWarningStep = () => {
+        if (!isAutoCycleRunning) return;
+        pvTelopMode = 'warning';
+        pvChunkIndex = 0;
+        renderLivePreview(readConfig(), false);
+        els.pvChunkMeta.textContent = `自動再生 [2/3 警報テロップ]（${Math.round(warnMs / 1000)}秒後にチップへ）`;
+        pvAutoTimer = setTimeout(runChipStep, warnMs);
+      };
+
+      const runEarthquakeStep = (chunkIdx = 0) => {
+        if (!isAutoCycleRunning) return;
+        const latestCfg = readConfig();
+        const latestVertical = latestCfg.earthquakeVerticalLeft;
+        const chunks = buildSampleEarthquakeChunks(latestCfg, latestVertical);
+        pvTelopMode = 'earthquake';
+        pvChunkIndex = chunkIdx % chunks.length;
+        renderLivePreview(latestCfg, false);
+        els.pvChunkMeta.textContent = `自動再生 [1/3 地震テロップ ${pvChunkIndex + 1}/${chunks.length}]（${Math.round(chunkMs / 1000)}秒）`;
+
+        pvAutoTimer = setTimeout(() => {
+          if (!isAutoCycleRunning) return;
+          if (chunkIdx + 1 < chunks.length) {
+            runEarthquakeStep(chunkIdx + 1);
+          } else {
+            runWarningStep();
+          }
+        }, chunkMs);
+      };
+
+      runEarthquakeStep(0);
+    }
+
     function schedulePreviewAutoAdvance(cfg, chunksLength) {
       stopPreviewAutoTimer();
+      if (isAutoCycleRunning) return;
       if (pvTelopMode !== 'earthquake' || chunksLength <= 1) return;
       const stepMs = Math.max(10, Number(cfg.chunkSec) || 10) * 1000;
       pvAutoTimer = setTimeout(() => {
@@ -1234,7 +1316,9 @@
           schedulePreviewAutoAdvance(cfg, chunks.length);
         }
       } else if (pvTelopMode === 'warning') {
-        stopPreviewAutoTimer();
+        if (!isAutoCycleRunning) {
+          stopPreviewAutoTimer();
+        }
         const filteredTelopKinds = baseCity.kinds.filter(k => cfg.showAdvisory || !k.includes('注意報'));
         const telopKindsText = filteredTelopKinds.length > 0 ? filteredTelopKinds.join(' ') : '大雨警報';
         const warnSentence = `${baseCity.areaName}に ${telopKindsText} が発表されました`;
@@ -1243,7 +1327,9 @@
         requestAnimationFrame(() => fitPreviewTwoLinesIfNeeded(cfg, false));
         els.pvChunkMeta.textContent = '警報テロップ表示中';
       } else {
-        stopPreviewAutoTimer();
+        if (!isAutoCycleRunning) {
+          stopPreviewAutoTimer();
+        }
         els.pvTelop.className = 'pv-telop';
         els.pvTelopText.textContent = '';
         els.pvChunkMeta.textContent = 'テロップ非表示（市町村チップ確認中）';
@@ -1348,7 +1434,16 @@
       el.addEventListener('change', () => refreshAll('設定を保存し、OBSへ同期しました。'));
     });
 
+    els.toggleAutoCycleBtn.addEventListener('click', () => {
+      if (isAutoCycleRunning) {
+        stopFullPreviewCycle(true);
+      } else {
+        startFullPreviewCycle();
+      }
+    });
+
     els.togglePreviewEqBtn.addEventListener('click', () => {
+      stopFullPreviewCycle(false);
       if (pvTelopMode === 'earthquake') {
         pvTelopMode = 'none';
         pvChunkIndex = 0;
@@ -1360,6 +1455,7 @@
     });
 
     els.nextPreviewChunkBtn.addEventListener('click', () => {
+      stopFullPreviewCycle(false);
       const cfg = readConfig();
       const isEqVertical = cfg.earthquakeVerticalLeft;
       const chunks = buildSampleEarthquakeChunks(cfg, isEqVertical);
@@ -1369,12 +1465,14 @@
     });
 
     els.togglePreviewTelopBtn.addEventListener('click', () => {
+      stopFullPreviewCycle(false);
       pvTelopMode = pvTelopMode === 'warning' ? 'none' : 'warning';
       pvChunkIndex = 0;
       renderLivePreview(readConfig());
     });
 
     els.cyclePreviewChipBtn.addEventListener('click', () => {
+      stopFullPreviewCycle(false);
       pvChipIdx += 1;
       renderLivePreview(readConfig());
     });
@@ -1404,6 +1502,7 @@
     });
 
     els.resetBtn.addEventListener('click', () => {
+      stopFullPreviewCycle(false);
       applyConfig(DEFAULTS);
       pvTelopMode = 'none';
       pvChunkIndex = 0;
@@ -1417,6 +1516,7 @@
     } catch (e) {
       applyConfig(DEFAULTS);
     }
+    syncAutoCycleButton();
     refreshAll('現在の設定を読み込みました。');
   </script>
 </body>
