@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OBS 岡山県 気象・災害オーバーレイ</title>
+  <title>OBS 岡山県 気象・災害速報テロップ</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Yusei+Magic&display=swap" rel="stylesheet" />
@@ -17,14 +17,14 @@
       width: 100%;
       height: 100%;
       background: transparent;
-      color: #f9fafb;
-      font-family: "Yusei Magic", -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+      color: #ffffff;
+      font-family: "Yusei Magic", -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
       overflow: hidden;
     }
     .overlay-root {
       width: 100%;
       height: 100%;
-      padding: 16px;
+      padding: 16px 20px;
       display: flex;
       flex-direction: column;
       justify-content: flex-start;
@@ -33,53 +33,61 @@
     .overlay-root.pos-bottom {
       justify-content: flex-end;
     }
-    .popup-banner {
+
+    /* テレビニュース速報テロップ風バー */
+    .telop-bar {
       display: none;
+      align-items: center;
+      gap: 12px;
+      width: fit-content;
+      max-width: 100%;
+      padding: 8px 18px 8px 12px;
       background: rgba(15, 23, 42, 0.92);
-      border: 2px solid #f59e0b;
-      border-left: 8px solid #ef4444;
-      border-radius: 10px;
-      padding: 12px 16px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-      animation: popIn 0.25s ease-out;
-    }
-    .popup-banner.show {
-      display: block;
-    }
-    .popup-banner.cat-landslide {
-      border-left-color: #dc2626;
-      border-color: #fca5a5;
-    }
-    .popup-banner.cat-earthquake {
-      border-left-color: #8b5cf6;
-      border-color: #c4b5fd;
-    }
-    .popup-tag {
-      display: inline-block;
-      font-size: 12px;
-      font-weight: bold;
-      padding: 2px 8px;
+      border-left: 6px solid #ef4444;
       border-radius: 4px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+      animation: telopSlideIn 0.22s ease-out;
+    }
+    .telop-bar.show {
+      display: flex;
+    }
+    .telop-bar.cat-landslide {
+      border-left-color: #dc2626;
+      background: rgba(69, 10, 10, 0.93);
+    }
+    .telop-bar.cat-earthquake {
+      border-left-color: #8b5cf6;
+      background: rgba(30, 27, 75, 0.93);
+    }
+    .telop-badge {
+      flex-shrink: 0;
       background: #dc2626;
       color: #ffffff;
-      margin-right: 8px;
+      font-size: 14px;
+      font-weight: bold;
+      letter-spacing: 0.05em;
+      padding: 3px 10px;
+      border-radius: 3px;
+      text-shadow: none;
     }
-    .popup-tag.eq {
+    .telop-bar.cat-earthquake .telop-badge {
       background: #7c3aed;
     }
-    .popup-title {
+    .telop-text {
       font-family: "Kaisei Decol", sans-serif;
-      font-size: 20px;
-      margin: 4px 0;
-      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
-    }
-    .popup-summary {
-      font-size: 14px;
-      color: #e5e7eb;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      color: #ffffff;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      text-shadow:
+        0 2px 4px rgba(0, 0, 0, 0.95),
+        0 0 2px rgba(0, 0, 0, 0.95);
     }
+
+    /* 常時表示用のコンパクト市町村チップ（解除済みは非表示） */
     .active-strip-wrap {
       display: flex;
       flex-direction: column;
@@ -91,10 +99,10 @@
       align-items: center;
       flex-wrap: wrap;
       gap: 6px;
-      background: rgba(17, 24, 39, 0.84);
+      background: rgba(17, 24, 39, 0.82);
       border-left: 4px solid #ef4444;
-      border-radius: 6px;
-      padding: 6px 10px;
+      border-radius: 4px;
+      padding: 5px 10px;
       font-size: 13px;
       width: fit-content;
       max-width: 100%;
@@ -105,7 +113,7 @@
     }
     .kind-pill {
       padding: 1px 7px;
-      border-radius: 4px;
+      border-radius: 3px;
       font-size: 12px;
       color: #ffffff;
       background: #d97706;
@@ -113,10 +121,11 @@
     .kind-pill.warn {
       background: #dc2626;
     }
-    @keyframes popIn {
+
+    @keyframes telopSlideIn {
       from {
         opacity: 0;
-        transform: translateY(-8px);
+        transform: translateY(-6px);
       }
       to {
         opacity: 1;
@@ -127,13 +136,9 @@
 </head>
 <body>
   <div id="overlayRoot" class="overlay-root">
-    <div id="popupBanner" class="popup-banner">
-      <div>
-        <span id="popupTag" class="popup-tag">警報・注意報</span>
-        <span id="popupTime" style="font-size:12px; color:#9ca3af;"></span>
-      </div>
-      <div id="popupTitle" class="popup-title"></div>
-      <div id="popupSummary" class="popup-summary"></div>
+    <div id="telopBar" class="telop-bar">
+      <span id="telopBadge" class="telop-badge">速報</span>
+      <span id="telopText" class="telop-text"></span>
     </div>
 
     <div id="activeStripWrap" class="active-strip-wrap"></div>
@@ -141,16 +146,19 @@
 
   <script>
     // デプロイしたGAS WebアプリのURLに書き換えてください
-    const GAS_ENDPOINT_URL = 'https://script.google.com/macros/s/AKfycbz2M1tHZ5jn5kKyPnAD0f_txOE-M_dDRzXLXRELv-hO6HVd0eZuOg24M8NGJpMuSG3T/exec';
+    const GAS_ENDPOINT_URL = 'YOUR_GAS_WEB_APP_URL';
 
     const POLL_INTERVAL_MS = 60 * 1000;
-    const POPUP_DURATION_MS = 12 * 1000;
     const SEEN_OBS_KEY = 'okayama_obs_seen_ids_v1';
 
     const params = new URLSearchParams(window.location.search);
     const targetCity = params.get('city') || 'ALL';
     const minSeismic = Number(params.get('minSeismic') || '3');
     const position = params.get('position') || 'top'; // 'top' または 'bottom'
+    const telopDurationSec = Number(params.get('duration') || '12');
+    const hideActiveStrip = params.get('hideActive') === '1'; // ?hideActive=1 で速報テロップ専用にできる
+    const isPreview = params.get('preview') === '1';
+
     const allowedCategories = new Set(
       (params.get('cat') || 'warning,landslide,earthquake')
         .split(',')
@@ -159,18 +167,19 @@
     );
 
     const overlayRootEl = document.getElementById('overlayRoot');
-    const popupBannerEl = document.getElementById('popupBanner');
-    const popupTagEl = document.getElementById('popupTag');
-    const popupTimeEl = document.getElementById('popupTime');
-    const popupTitleEl = document.getElementById('popupTitle');
-    const popupSummaryEl = document.getElementById('popupSummary');
+    const telopBarEl = document.getElementById('telopBar');
+    const telopBadgeEl = document.getElementById('telopBadge');
+    const telopTextEl = document.getElementById('telopText');
     const activeStripWrapEl = document.getElementById('activeStripWrap');
 
     if (position === 'bottom') {
       overlayRootEl.classList.add('pos-bottom');
     }
+    if (hideActiveStrip) {
+      activeStripWrapEl.style.display = 'none';
+    }
 
-    let popupTimer = null;
+    let telopTimer = null;
 
     function getSeenSet() {
       try {
@@ -207,34 +216,73 @@
       return matchesCity(item);
     }
 
-    function getCategoryLabel(cat) {
-      if (cat === 'earthquake') return '震度情報';
-      if (cat === 'landslide') return '土砂災害警戒情報';
-      return '警報・注意報';
+    function getTelopBadgeLabel(cat, title) {
+      if (cat === 'earthquake') return '震度速報';
+      if (cat === 'landslide') return '土砂災害';
+      if (title && title.includes('特別警報')) return '特別警報';
+      return '気象警報';
     }
 
-    function showPopup(item) {
+    /**
+     * テロップ用に不要な説明文を省き、核心の1行テキストだけを生成する
+     */
+    function buildCompactTelopText(item) {
       const cat = item.category || 'warning';
-      const label = getCategoryLabel(cat);
-      const seismicText = (cat === 'earthquake' && item.maxSeismicLabel)
-        ? `（最大震度${item.maxSeismicLabel}）`
-        : '';
 
-      popupBannerEl.className = 'popup-banner show cat-' + cat;
-      popupTagEl.className = cat === 'earthquake' ? 'popup-tag eq' : 'popup-tag';
-      popupTagEl.textContent = label + seismicText;
-      popupTimeEl.textContent = item.updated || '';
-      popupTitleEl.textContent = item.title || '岡山県 気象・災害情報';
-      popupSummaryEl.textContent = item.summary || '';
+      if (cat === 'earthquake') {
+        const maxLabel = item.maxSeismicLabel ? `岡山県 最大震度${item.maxSeismicLabel}` : (item.title || '岡山県 震度情報');
+        if (Array.isArray(item.cities) && item.cities.length > 0) {
+          const filteredCities = targetCity !== 'ALL'
+            ? item.cities.filter(c => c.code === targetCity)
+            : item.cities;
+          const targetList = filteredCities.length > 0 ? filteredCities : item.cities;
+          const cityPart = targetList
+            .slice(0, 4)
+            .map(c => {
+              const k = Array.isArray(c.kinds) && c.kinds[0] ? c.kinds[0].name : '';
+              return k ? `${c.areaName}(${k})` : c.areaName;
+            })
+            .join('・');
+          return cityPart ? `${maxLabel} ／ ${cityPart}` : maxLabel;
+        }
+        return maxLabel;
+      }
 
-      if (popupTimer) clearTimeout(popupTimer);
-      popupTimer = setTimeout(() => {
-        popupBannerEl.classList.remove('show');
-      }, POPUP_DURATION_MS);
+      if (Array.isArray(item.cities) && item.cities.length > 0) {
+        const filteredCities = targetCity !== 'ALL'
+          ? item.cities.filter(c => c.code === targetCity)
+          : item.cities;
+        const targetList = filteredCities.length > 0 ? filteredCities : item.cities;
+        return targetList
+          .slice(0, 4)
+          .map(c => {
+            const kindsStr = Array.isArray(c.kinds) ? c.kinds.map(k => k.name).join('・') : '';
+            return kindsStr ? `${c.areaName}：${kindsStr}` : c.areaName;
+          })
+          .join(' ／ ');
+      }
+
+      return item.title || '岡山県 気象・災害情報';
+    }
+
+    function showNewsTelop(item) {
+      const cat = item.category || 'warning';
+      const badgeLabel = getTelopBadgeLabel(cat, item.title || '');
+      const compactText = buildCompactTelopText(item);
+
+      telopBarEl.className = 'telop-bar show cat-' + cat;
+      telopBadgeEl.textContent = badgeLabel;
+      telopTextEl.textContent = compactText;
+
+      if (telopTimer) clearTimeout(telopTimer);
+      telopTimer = setTimeout(() => {
+        telopBarEl.classList.remove('show');
+      }, Math.max(3, telopDurationSec) * 1000);
     }
 
     function renderActiveStrip(activeList) {
-      // 解除フラグON（released === true）または種別空のものは表示から除外
+      if (hideActiveStrip) return;
+
       const visibleCities = (Array.isArray(activeList) ? activeList : []).filter(city => {
         const isReleased = Boolean(city.released) || !Array.isArray(city.kinds) || city.kinds.length === 0;
         if (isReleased) return false;
@@ -302,15 +350,23 @@
 
         saveSeenSet(seenSet);
         if (latestNewMatch) {
-          showPopup(latestNewMatch);
+          showNewsTelop(latestNewMatch);
         }
       } catch (err) {
         console.error('OBS poll error:', err);
       }
     }
 
-    pollObsOverlay();
-    setInterval(pollObsOverlay, POLL_INTERVAL_MS);
+    if (isPreview) {
+      showNewsTelop({
+        category: 'warning',
+        title: '岡山市：大雨警報',
+        cities: [{ code: '3310000', areaName: '岡山市', kinds: [{ name: '大雨警報' }, { name: '洪水注意報' }] }]
+      });
+    } else {
+      pollObsOverlay();
+      setInterval(pollObsOverlay, POLL_INTERVAL_MS);
+    }
   </script>
 </body>
 </html>
