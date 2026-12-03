@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OBS 岡山県 気象・災害オーバーレイ</title>  
+  <title>OBS 岡山県 気象・災害オーバーレイ</title>
   <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/AfterEffects-OK/OkayamaWarning/main/icon.png" />
   <link rel="shortcut icon" type="image/png" href="https://raw.githubusercontent.com/AfterEffects-OK/OkayamaWarning/main/icon.png" />
   <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/AfterEffects-OK/OkayamaWarning/main/icon.png" />
@@ -36,6 +36,7 @@
       overflow: hidden;
     }
     .overlay-root {
+      position: relative;
       width: 100%;
       height: 100%;
       padding: 16px 20px;
@@ -48,7 +49,7 @@
       justify-content: flex-end;
     }
 
-    /* 背景なし・タグなしのニュース速報テキスト */
+    /* 背景なし・タグなしのニュース速報テキスト（通常：上中央・横書き） */
     .telop-bar {
       display: none;
       width: 100%;
@@ -83,6 +84,40 @@
         -2px 0 0 var(--telop-stroke-color),
         0 2px 0 var(--telop-stroke-color),
         0 -2px 0 var(--telop-stroke-color);
+    }
+
+    /* 地震テロップ専用：画面左側・縦書き */
+    .telop-bar.is-earthquake-vertical {
+      position: fixed;
+      left: 24px;
+      top: calc(20px + (var(--telop-size) * 1.5 * var(--telop-top-lines)));
+      bottom: 24px;
+      width: auto;
+      max-width: calc(100vw - 48px);
+      height: auto;
+      max-height: calc(100vh - 48px - (var(--telop-size) * 1.5 * var(--telop-top-lines)));
+      margin-top: 0;
+      padding: 8px 6px;
+      text-align: left;
+      animation: telopVerticalIn 0.22s ease-out;
+    }
+    .telop-bar.is-earthquake-vertical.show {
+      display: flex;
+      align-items: flex-start;
+    }
+    .telop-bar.is-earthquake-vertical .telop-text {
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: none;
+      max-height: 100%;
+      letter-spacing: 0.06em;
+      line-height: 1.45;
+    }
+    .telop-bar.is-earthquake-vertical .num-upright {
+      text-combine-upright: all;
     }
 
     /* 現在発表中の警報・注意報（解除済みは非表示・1つずつ切替表示） */
@@ -157,6 +192,16 @@
         transform: translateY(0);
       }
     }
+    @keyframes telopVerticalIn {
+      from {
+        opacity: 0;
+        transform: translateX(-8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
     @keyframes chipFade {
       from {
         opacity: 0;
@@ -186,7 +231,8 @@
 
     const params = new URLSearchParams(window.location.search);
     const hideActiveStrip = params.get('hideActive') === '1';
-    const isPreview = params.get('preview') === '1';
+    const isPreview = params.get('preview') === '1' || params.get('eqPreview') === '1';
+    const isWarnPreview = params.get('warnPreview') === '1';
     const isDebug = params.get('debug') === '1';
 
     const allowedCategories = new Set(
@@ -209,6 +255,7 @@
       duration: 12,
       rotateSec: 5,
       showAdvisory: true,
+      earthquakeVerticalLeft: true,
       chipScale: 2,
       chipOffsetY: 25,
       chipAlpha: 0.84,
@@ -222,12 +269,13 @@
       updatedAt: 0
     };
 
-    let telopTimer = null;
+    let telopStepTimer = null;
     let rotateTimer = null;
     let rotatableCities = [];
     let latestActiveJson = [];
     let currentChipIndex = 0;
     let isTelopActive = false;
+    let currentTelopCategory = 'warning';
     let lastAppliedUpdatedAt = -1;
 
     function normalizeHex(raw, fallback) {
@@ -264,6 +312,9 @@
       const showAdvisory = params.has('showAdvisory')
         ? params.get('showAdvisory') !== '0'
         : (stored.showAdvisory !== false);
+      const earthquakeVerticalLeft = params.has('eqVertical')
+        ? params.get('eqVertical') !== '0'
+        : (stored.earthquakeVerticalLeft !== false);
       const chipScale = Math.max(0.5, params.has('chipScale') ? Number(params.get('chipScale')) : Number(stored.chipScale ?? 2));
       const chipOffsetY = params.has('chipOffsetY') ? Number(params.get('chipOffsetY')) : Number(stored.chipOffsetY ?? 25);
       const chipAlpha = params.has('chipAlpha') ? Number(params.get('chipAlpha')) : Number(stored.chipAlpha ?? 0.84);
@@ -282,6 +333,7 @@
         duration: Number.isNaN(duration) ? 12 : duration,
         rotateSec: Number.isNaN(rotateSec) ? 5 : rotateSec,
         showAdvisory,
+        earthquakeVerticalLeft,
         chipScale: Number.isNaN(chipScale) ? 2 : chipScale,
         chipOffsetY: Number.isNaN(chipOffsetY) ? 25 : chipOffsetY,
         chipAlpha: Number.isNaN(chipAlpha) ? 0.84 : chipAlpha,
@@ -294,6 +346,11 @@
         telopStroke,
         updatedAt: Number(stored.updatedAt) || 0
       };
+    }
+
+    function syncTelopOrientationClass() {
+      const useVertical = isTelopActive && currentTelopCategory === 'earthquake' && runtimeConfig.earthquakeVerticalLeft;
+      telopBarEl.classList.toggle('is-earthquake-vertical', useVertical);
     }
 
     function applyConfigToDom(force = false) {
@@ -317,6 +374,7 @@
 
       overlayRootEl.classList.toggle('pos-bottom', runtimeConfig.position === 'bottom');
       activeStripWrapEl.style.display = hideActiveStrip ? 'none' : '';
+      syncTelopOrientationClass();
 
       updateRotatableCities(latestActiveJson);
       return true;
@@ -383,38 +441,78 @@
       return matchesCity(item);
     }
 
-    function buildNewsSentence(item) {
-      const cat = item.category || 'warning';
-      const targetCity = runtimeConfig.city;
+    function formatOccurrenceTimeJa(item) {
+      const raw = item.occurredAt || item.time || item.publishedAt || '';
+      const str = String(raw);
+      const match = str.match(/(\d{1,2})\s*[:：時]\s*(\d{1,2})/);
+      if (match) {
+        return `${Number(match[1])}時${Number(match[2]).toString().padStart(2, '0')}分`;
+      }
+      const d = raw ? new Date(raw) : new Date();
+      if (!Number.isNaN(d.getTime())) {
+        return `${d.getHours()}時${String(d.getMinutes()).padStart(2, '0')}分`;
+      }
+      return '〇時〇分';
+    }
 
-      if (cat === 'earthquake') {
-        const maxPart = item.maxSeismicLabel ? `最大震度${item.maxSeismicLabel}` : '震度情報';
-        if (Array.isArray(item.cities) && item.cities.length > 0) {
-          const filteredCities = targetCity !== 'ALL'
-            ? item.cities.filter(c => c.code === targetCity)
-            : item.cities;
-          const list = filteredCities.length > 0 ? filteredCities : item.cities;
-          const cityDetails = list
-            .slice(0, 4)
-            .map(c => {
-              const k = Array.isArray(c.kinds) && c.kinds[0] ? c.kinds[0].name : '';
-              return k ? `${c.areaName}:${k}` : c.areaName;
-            })
-            .join(' ');
-          return cityDetails
-            ? `岡山県で ${maxPart} が観測されました（${cityDetails}）`
-            : `岡山県で ${maxPart} が観測されました`;
+    function normalizeSeismicHeading(rawLabel) {
+      const s = String(rawLabel || '').trim();
+      if (!s) return '震度不明';
+      return s.startsWith('震度') ? s : `震度${s}`;
+    }
+
+    function buildEarthquakeChunks(item) {
+      const timeLabel = formatOccurrenceTimeJa(item);
+      const introChunk = `${timeLabel}に地震がありました。岡山県内の震度は次のとおりです。`;
+
+      const targetCity = runtimeConfig.city;
+      const allCities = Array.isArray(item.cities) ? item.cities : [];
+      const filteredCities = targetCity && targetCity !== 'ALL'
+        ? allCities.filter(c => c.code === targetCity || c.code === '3300000')
+        : allCities;
+      const cityList = filteredCities.length > 0 ? filteredCities : allCities;
+
+      const groupsMap = new Map();
+      for (const c of cityList) {
+        const areaName = String(c.areaName || '').trim();
+        if (!areaName) continue;
+        const rawKind = Array.isArray(c.kinds) && c.kinds[0]
+          ? (typeof c.kinds[0] === 'string' ? c.kinds[0] : c.kinds[0].name)
+          : (c.seismicLabel || item.maxSeismicLabel || '');
+        const heading = normalizeSeismicHeading(rawKind);
+        if (!groupsMap.has(heading)) {
+          groupsMap.set(heading, []);
         }
-        return `岡山県で ${maxPart} が観測されました`;
+        if (!groupsMap.get(heading).includes(areaName)) {
+          groupsMap.get(heading).push(areaName);
+        }
       }
 
+      if (groupsMap.size === 0 && item.maxSeismicLabel) {
+        groupsMap.set(normalizeSeismicHeading(item.maxSeismicLabel), ['岡山県内']);
+      }
+
+      const detailChunks = Array.from(groupsMap.entries()).map(
+        ([heading, areas]) => `${heading}\u3000${areas.join(' ')}`
+      );
+
+      return [introChunk, ...detailChunks];
+    }
+
+    function buildTelopChunks(item) {
+      const cat = item.category || 'warning';
+      if (cat === 'earthquake') {
+        return buildEarthquakeChunks(item);
+      }
+
+      const targetCity = runtimeConfig.city;
       if (Array.isArray(item.cities) && item.cities.length > 0) {
         const filteredCities = targetCity !== 'ALL'
           ? item.cities.filter(c => c.code === targetCity)
           : item.cities;
         const list = filteredCities.length > 0 ? filteredCities : item.cities;
 
-        const sentences = list.slice(0, 3).map(c => {
+        return list.slice(0, 3).map(c => {
           const rawNames = Array.isArray(c.kinds) ? c.kinds.map(k => k.name) : [];
           const filteredNames = filterKindsByAdvisory(rawNames);
           const kindsSpaceSeparated = filteredNames.length > 0
@@ -422,11 +520,13 @@
             : (item.title || '気象・災害情報');
           return `${c.areaName}に ${kindsSpaceSeparated} が発表されました`;
         });
-
-        return sentences.join(' ');
       }
 
-      return item.title ? `${item.title} が発表されました` : '気象・災害情報が発表されました';
+      return [item.title ? `${item.title} が発表されました` : '気象・災害情報が発表されました'];
+    }
+
+    function formatVerticalSafeHtml(text) {
+      return escapeHtml(text).replace(/(\d+)/g, '<span class="num-upright">$1</span>');
     }
 
     function syncChipVisibility() {
@@ -437,22 +537,52 @@
       }
     }
 
-    function showNewsTelop(item) {
-      const sentence = buildNewsSentence(item);
+    function clearTelopTimers() {
+      if (telopStepTimer) {
+        clearTimeout(telopStepTimer);
+        telopStepTimer = null;
+      }
+    }
 
+    function renderTelopChunkText(text, useVertical) {
+      if (useVertical) {
+        telopTextEl.innerHTML = formatVerticalSafeHtml(text);
+      } else {
+        telopTextEl.textContent = text;
+      }
+    }
+
+    function showNewsTelop(item) {
+      const cat = item.category || 'warning';
+      const chunks = buildTelopChunks(item);
+      const useVertical = cat === 'earthquake' && runtimeConfig.earthquakeVerticalLeft;
+
+      clearTelopTimers();
+      currentTelopCategory = cat;
       isTelopActive = true;
       syncChipVisibility();
 
-      telopBarEl.className = 'telop-bar show';
-      telopTextEl.textContent = sentence;
+      telopBarEl.className = useVertical ? 'telop-bar is-earthquake-vertical show' : 'telop-bar show';
 
-      if (telopTimer) clearTimeout(telopTimer);
-      telopTimer = setTimeout(() => {
-        telopBarEl.classList.remove('show');
-        isTelopActive = false;
-        syncChipVisibility();
-        startChipRotation();
-      }, Math.max(3, runtimeConfig.duration) * 1000);
+      const totalMs = Math.max(3, runtimeConfig.duration) * 1000;
+      const perChunkMs = Math.max(2200, Math.round(totalMs / Math.max(1, chunks.length)));
+
+      let idx = 0;
+      const stepNext = () => {
+        if (!isTelopActive) return;
+        if (idx >= chunks.length) {
+          telopBarEl.classList.remove('show', 'is-earthquake-vertical');
+          isTelopActive = false;
+          syncChipVisibility();
+          startChipRotation();
+          return;
+        }
+        renderTelopChunkText(chunks[idx], useVertical);
+        idx += 1;
+        telopStepTimer = setTimeout(stepNext, perChunkMs);
+      };
+
+      stepNext();
     }
 
     function renderSingleCityChip(city) {
@@ -608,12 +738,28 @@
           released: true
         }
       ]);
-      showNewsTelop({
-        category: 'warning',
-        title: '岡山市：大雨警報',
-        cities: [{ code: '3310000', areaName: '岡山市', kinds: [{ name: '大雨警報' }, { name: '洪水注意報' }] }]
-      });
-      setDiag('PREVIEW MODE', false);
+
+      if (isWarnPreview) {
+        showNewsTelop({
+          category: 'warning',
+          title: '岡山市：大雨警報',
+          cities: [{ code: '3310000', areaName: '岡山市', kinds: [{ name: '大雨警報' }, { name: '洪水注意報' }] }]
+        });
+      } else {
+        showNewsTelop({
+          category: 'earthquake',
+          occurredAt: '13:14',
+          maxSeismicLabel: '4',
+          cities: [
+            { areaName: '岡山市北区', kinds: [{ name: '震度4' }] },
+            { areaName: '岡山市中区', kinds: [{ name: '震度4' }] },
+            { areaName: '早島町', kinds: [{ name: '震度4' }] },
+            { areaName: '倉敷市', kinds: [{ name: '震度3' }] },
+            { areaName: '総社市', kinds: [{ name: '震度3' }] }
+          ]
+        });
+      }
+      setDiag('PREVIEW MODE (CHUNKED)', false);
     } else {
       pollObsOverlay();
       setInterval(pollObsOverlay, POLL_INTERVAL_MS);
