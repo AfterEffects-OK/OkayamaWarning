@@ -76,6 +76,15 @@
       font-size: 14px;
       font-family: inherit;
     }
+    input[type="color"] {
+      width: 100%;
+      height: 38px;
+      padding: 2px 4px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      cursor: pointer;
+    }
     .toggle-row {
       display: flex;
       align-items: center;
@@ -201,7 +210,7 @@
       <div class="toggle-row">
         <div>
           <div class="toggle-label">注意報の表示</div>
-          <div class="toggle-desc">OFFにすると市町村チップから「注意報」を非表示にします（警報・特別警報のみ表示）。</div>
+          <div class="toggle-desc">OFFにすると市町村チップ・テロップから「注意報」を除外します（警報・特別警報のみ表示）。</div>
         </div>
         <input id="showAdvisoryCheck" type="checkbox" checked />
       </div>
@@ -222,6 +231,22 @@
           <span>チップ切替間隔（秒）</span>
           <input id="rotateSecInput" type="number" step="1" min="2" max="60" value="5" />
         </label>
+        <label class="field">
+          <span>チップ背景の不透明度（0〜1）</span>
+          <input id="chipAlphaInput" type="number" step="0.05" min="0" max="1" value="0.84" />
+        </label>
+        <label class="field">
+          <span>チップ背景色</span>
+          <input id="chipBgInput" type="color" value="#111827" />
+        </label>
+        <label class="field">
+          <span>チップ文字色</span>
+          <input id="chipTextInput" type="color" value="#ffffff" />
+        </label>
+        <label class="field">
+          <span>チップ左ライン色</span>
+          <input id="chipBorderInput" type="color" value="#ef4444" />
+        </label>
       </div>
     </div>
 
@@ -239,6 +264,14 @@
         <label class="field">
           <span>テロップ表示時間（秒）</span>
           <input id="durationInput" type="number" step="1" min="3" max="120" value="12" />
+        </label>
+        <label class="field">
+          <span>テロップ文字色</span>
+          <input id="telopTextInput" type="color" value="#ffffff" />
+        </label>
+        <label class="field">
+          <span>テロップ縁取り色</span>
+          <input id="telopStrokeInput" type="color" value="#000000" />
         </label>
       </div>
     </div>
@@ -268,9 +301,15 @@
       chipScaleInput: document.getElementById('chipScaleInput'),
       chipOffsetYInput: document.getElementById('chipOffsetYInput'),
       rotateSecInput: document.getElementById('rotateSecInput'),
+      chipAlphaInput: document.getElementById('chipAlphaInput'),
+      chipBgInput: document.getElementById('chipBgInput'),
+      chipTextInput: document.getElementById('chipTextInput'),
+      chipBorderInput: document.getElementById('chipBorderInput'),
       telopSizeInput: document.getElementById('telopSizeInput'),
       telopTopLinesInput: document.getElementById('telopTopLinesInput'),
       durationInput: document.getElementById('durationInput'),
+      telopTextInput: document.getElementById('telopTextInput'),
+      telopStrokeInput: document.getElementById('telopStrokeInput'),
       generatedUrlBox: document.getElementById('generatedUrlBox'),
       previewUrlBox: document.getElementById('previewUrlBox'),
       copyObsUrlBtn: document.getElementById('copyObsUrlBtn'),
@@ -288,10 +327,20 @@
       chipScale: '2',
       chipOffsetY: '25',
       rotateSec: '5',
+      chipAlpha: '0.84',
+      chipBg: '#111827',
+      chipText: '#ffffff',
+      chipBorder: '#ef4444',
       telopSize: '32',
       telopTopLines: '3',
-      duration: '12'
+      duration: '12',
+      telopText: '#ffffff',
+      telopStroke: '#000000'
     };
+
+    function stripHash(hex) {
+      return String(hex || '').replace(/^#/, '');
+    }
 
     function getDefaultObsUrl() {
       const custom = els.obsBaseUrl.value.trim();
@@ -316,9 +365,15 @@
         chipScale: els.chipScaleInput.value || '2',
         chipOffsetY: els.chipOffsetYInput.value || '25',
         rotateSec: els.rotateSecInput.value || '5',
+        chipAlpha: els.chipAlphaInput.value || '0.84',
+        chipBg: els.chipBgInput.value || '#111827',
+        chipText: els.chipTextInput.value || '#ffffff',
+        chipBorder: els.chipBorderInput.value || '#ef4444',
         telopSize: els.telopSizeInput.value || '32',
         telopTopLines: els.telopTopLinesInput.value || '3',
-        duration: els.durationInput.value || '12'
+        duration: els.durationInput.value || '12',
+        telopText: els.telopTextInput.value || '#ffffff',
+        telopStroke: els.telopStrokeInput.value || '#000000'
       };
     }
 
@@ -332,9 +387,15 @@
       els.chipScaleInput.value = merged.chipScale;
       els.chipOffsetYInput.value = merged.chipOffsetY;
       els.rotateSecInput.value = merged.rotateSec;
+      els.chipAlphaInput.value = merged.chipAlpha;
+      els.chipBgInput.value = merged.chipBg;
+      els.chipTextInput.value = merged.chipText;
+      els.chipBorderInput.value = merged.chipBorder;
       els.telopSizeInput.value = merged.telopSize;
       els.telopTopLinesInput.value = merged.telopTopLines;
       els.durationInput.value = merged.duration;
+      els.telopTextInput.value = merged.telopText;
+      els.telopStrokeInput.value = merged.telopStroke;
     }
 
     function buildObsUrl(extraParams = {}) {
@@ -348,9 +409,15 @@
         chipScale: cfg.chipScale,
         chipOffsetY: cfg.chipOffsetY,
         rotateSec: cfg.rotateSec,
+        chipAlpha: cfg.chipAlpha,
+        chipBg: stripHash(cfg.chipBg),
+        chipText: stripHash(cfg.chipText),
+        chipBorder: stripHash(cfg.chipBorder),
         telopSize: cfg.telopSize,
         telopTopLines: cfg.telopTopLines,
         duration: cfg.duration,
+        telopText: stripHash(cfg.telopText),
+        telopStroke: stripHash(cfg.telopStroke),
         ...extraParams
       });
       return `${base}?${search.toString()}`;
