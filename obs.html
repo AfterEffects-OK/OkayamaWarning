@@ -94,7 +94,8 @@
       max-width: 720px;
       min-height: 34px;
     }
-    .active-strip-wrap:empty {
+    .active-strip-wrap:empty,
+    .active-strip-wrap.hidden-by-telop {
       display: none;
       min-height: 0;
     }
@@ -158,7 +159,6 @@
   </div>
 
   <script>
-    // デプロイしたGAS WebアプリのURLに書き換えてください
     const GAS_ENDPOINT_URL = 'https://script.google.com/macros/s/AKfycbz2M1tHZ5jn5kKyPnAD0f_txOE-M_dDRzXLXRELv-hO6HVd0eZuOg24M8NGJpMuSG3T/exec';
 
     const POLL_INTERVAL_MS = 60 * 1000;
@@ -197,6 +197,7 @@
     let rotateTimer = null;
     let rotatableCities = [];
     let currentChipIndex = 0;
+    let isTelopActive = false;
 
     function getSeenSet() {
       try {
@@ -281,10 +282,25 @@
       return item.title || '岡山県 気象・災害情報';
     }
 
+    function syncChipVisibility() {
+      if (hideActiveStrip) {
+        activeStripWrapEl.classList.add('hidden-by-telop');
+        return;
+      }
+      if (isTelopActive) {
+        activeStripWrapEl.classList.add('hidden-by-telop');
+      } else {
+        activeStripWrapEl.classList.remove('hidden-by-telop');
+      }
+    }
+
     function showNewsTelop(item) {
       const cat = item.category || 'warning';
       const badgeLabel = getTelopBadgeLabel(cat, item.title || '');
       const compactText = buildCompactTelopText(item);
+
+      isTelopActive = true;
+      syncChipVisibility();
 
       telopBarEl.className = 'telop-bar show cat-' + cat;
       telopBadgeEl.textContent = badgeLabel;
@@ -293,6 +309,9 @@
       if (telopTimer) clearTimeout(telopTimer);
       telopTimer = setTimeout(() => {
         telopBarEl.classList.remove('show');
+        isTelopActive = false;
+        syncChipVisibility();
+        startChipRotation();
       }, Math.max(3, telopDurationSec) * 1000);
     }
 
@@ -320,8 +339,11 @@
 
     function startChipRotation() {
       stopChipRotation();
-      if (rotatableCities.length === 0) {
-        activeStripWrapEl.innerHTML = '';
+      syncChipVisibility();
+      if (hideActiveStrip || isTelopActive || rotatableCities.length === 0) {
+        if (rotatableCities.length === 0) {
+          activeStripWrapEl.innerHTML = '';
+        }
         return;
       }
       if (currentChipIndex >= rotatableCities.length) {
