@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>岡山県 地震・警報・災害 発表状況ダッシュボード</title>
+  <link rel="icon" type="image/png" href="https://raw.githubusercontent.com/AfterEffects-OK/OkayamaWarning/main/icon.png" />
+  <link rel="shortcut icon" type="image/png" href="https://raw.githubusercontent.com/AfterEffects-OK/OkayamaWarning/main/icon.png" />
+  <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/AfterEffects-OK/OkayamaWarning/main/icon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-page: #070b14;
+      --bg-card: #0f172a;
+      --bg-subcard: #090e1a;
+      --border-subtle: #1e293b;
+      --border-control: #334155;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-btn: #0284c7;
+      --accent-btn-hover: #0369a1;
+      --lv5-bg: #0c000c;
+      --lv4-bg: #7e22ce;
+      --lv3-bg: #dc2626;
+      --lv2-bg: #facc15;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-page);
+      color: var(--text-main);
+      font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
+      line-height: 1.5;
+    }
+
+    .shell {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 16px 20px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* ヘッダー */
+    .header-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+    }
+
+    .title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .title-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1px solid var(--border-control);
+    }
+
+    .page-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .page-sub {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .live-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      color: #4ade80;
+      font-weight: 700;
+    }
+
+    .live-dot::before {
+      content: "";
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: #4ade80;
+      box-shadow: 0 0 8px #4ade80;
+    }
+
+    .live-dot.is-sample {
+      color: #fbbf24;
+    }
+
+    .live-dot.is-sample::before {
+      background: #fbbf24;
+      box-shadow: 0 0 8px #fbbf24;
+    }
+
+    .live-dot.is-error {
+      color: #f87171;
+    }
+
+    .live-dot.is-error::before {
+      background: #f87171;
+      box-shadow: 0 0 8px #f87171;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn {
+      padding: 7px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--border-control);
+      background: #1e293b;
+      color: #e2e8f0;
+      font-size: 12px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background-color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .btn:hover {
+      background: #334155;
+      border-color: var(--accent);
+    }
+
+    .btn.primary {
+      background: var(--accent-btn);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn.primary:hover {
+      background: var(--accent-btn-hover);
+    }
+
+    .btn.is-active {
+      background: #b45309;
+      border-color: #fbbf24;
+      color: #ffffff;
+    }
+
+    /* 緊急バナー（レベル4以上・震度4以上がある場合に強調表示） */
+    .urgent-banner {
+      display: none;
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1px solid #ef4444;
+      background: linear-gradient(90deg, rgba(127, 29, 29, 0.72), rgba(88, 28, 135, 0.55));
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .urgent-banner.show {
+      display: flex;
+    }
+
+    .urgent-label {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: #dc2626;
+      color: #ffffff;
+      font-size: 11px;
+      font-weight: 700;
+      margin-right: 8px;
+    }
+
+    .urgent-text {
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+
+    /* KPI サマリーカード */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 1024px) {
+      .kpi-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 600px) {
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-top: 4px solid var(--border-control);
+      border-radius: 10px;
+      padding: 11px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .kpi-card.lv5 { border-top-color: #a855f7; }
+    .kpi-card.lv4 { border-top-color: #7e22ce; }
+    .kpi-card.lv3 { border-top-color: #dc2626; }
+    .kpi-card.lv2 { border-top-color: #facc15; }
+    .kpi-card.eq  { border-top-color: #38bdf8; }
+
+    .kpi-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: #cbd5e1;
+      font-weight: 700;
+    }
+
+    .kpi-tag {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+
+    .kpi-tag.lv5 { background: #0c000c; color: #fff; border: 1px solid rgba(255,255,255,0.65); }
+    .kpi-tag.lv4 { background: #7e22ce; color: #fff; }
+    .kpi-tag.lv3 { background: #dc2626; color: #fff; }
+    .kpi-tag.lv2 { background: #facc15; color: #111827; }
+    .kpi-tag.eq  { background: #0284c7; color: #fff; }
+
+    .kpi-num {
+      font-size: 26px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+
+    .kpi-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* メイン2カラム */
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    @media (max-width: 1040px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .count-pill {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chip-filter {
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border-control);
+      background: var(--bg-subcard);
+      color: #cbd5e1;
+      font-size: 11.5px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .chip-filter.is-active {
+      background: var(--accent-btn);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .search-input {
+      padding: 5px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border-control);
+      background: var(--bg-subcard);
+      color: var(--text-main);
+      font-size: 12px;
+      font-family: inherit;
+      width: 150px;
+    }
+
+    .search-input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    /* 市町村カードグリッド */
+    .city-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+      gap: 9px;
+    }
+
+    .city-card {
+      background: var(--bg-subcard);
+      border: 1px solid var(--border-subtle);
+      border-left: 4px solid var(--border-control);
+      border-radius: 8px;
+      padding: 9px 11px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .city-card.lv5 { border-left-color: #a855f7; background: rgba(24, 10, 32, 0.85); }
+    .city-card.lv4 { border-left-color: #7e22ce; }
+    .city-card.lv3 { border-left-color: #dc2626; }
+    .city-card.lv2 { border-left-color: #facc15; }
+    .city-card.lv0 { opacity: 0.62; }
+
+    .city-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .city-card-name {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .city-level-label {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .badge-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .kind-badge {
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+
+    .kind-badge.lv5 {
+      background: var(--lv5-bg);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.72);
+    }
+
+    .kind-badge.lv4 {
+      background: var(--lv4-bg);
+      color: #ffffff;
+    }
+
+    .kind-badge.lv3 {
+      background: var(--lv3-bg);
+      color: #ffffff;
+    }
+
+    .kind-badge.lv2 {
+      background: var(--lv2-bg);
+      color: #111827;
+    }
+
+    .kind-badge.none {
+      background: #1e293b;
+      color: #94a3b8;
+      font-weight: 500;
+    }
+
+    /* タイムライン（地震・警報・災害履歴） */
+    .feed-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 660px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .feed-item {
+      background: var(--bg-subcard);
+      border: 1px solid var(--border-subtle);
+      border-left: 4px solid #38bdf8;
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .feed-item.cat-earthquake { border-left-color: #38bdf8; }
+    .feed-item.cat-landslide  { border-left-color: #7e22ce; }
+    .feed-item.cat-warning    { border-left-color: #dc2626; }
+
+    .feed-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .feed-cat-tag {
+      padding: 1px 7px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 10.5px;
+    }
+
+    .feed-cat-tag.cat-earthquake { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; }
+    .feed-cat-tag.cat-landslide  { background: rgba(126, 34, 206, 0.32); color: #e9d5ff; }
+    .feed-cat-tag.cat-warning    { background: rgba(220, 38, 38, 0.25); color: #fca5a5; }
+
+    .feed-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #f1f5f9;
+    }
+
+    .feed-detail {
+      font-size: 12px;
+      color: #cbd5e1;
+      word-break: break-word;
+    }
+
+    .seismic-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 2px;
+    }
+
+    .seismic-pill {
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 4px;
+      background: #1e293b;
+      color: #e2e8f0;
+    }
+
+    .seismic-pill strong {
+      color: #38bdf8;
+      margin-right: 4px;
+    }
+
+    .empty-box {
+      padding: 24px 14px;
+      text-align: center;
+      border-radius: 8px;
+      background: var(--bg-subcard);
+      border: 1px dashed var(--border-control);
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="header-bar">
+      <div class="title-wrap">
+        <img class="title-icon" src="https://raw.githubusercontent.com/AfterEffects-OK/OkayamaWarning/main/icon.png" alt="アイコン" />
+        <div>
+          <h1 class="page-title">岡山県 地震・警報・災害 発表状況ダッシュボード</h1>
+          <div class="page-sub">
+            <span id="statusIndicator" class="live-dot">取得中...</span>
+            <span id="lastUpdatedText">最終更新: --:--:--</span>
+            <span>自動更新: 60秒間隔</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button id="refreshBtn" type="button" class="btn primary">今すぐ更新</button>
+        <button id="sampleToggleBtn" type="button" class="btn">サンプル表示（テスト用）</button>
+        <a href="./index.html" class="btn">OBS設定パネル</a>
+        <a href="./obs.html?preview=1" target="_blank" rel="noopener" class="btn">OBSプレビュー</a>
+      </div>
+    </header>
+
+    <div id="urgentBanner" class="urgent-banner">
+      <div>
+        <span class="urgent-label">重要情報</span>
+        <span id="urgentBannerText" class="urgent-text"></span>
+      </div>
+    </div>
+
+    <section class="kpi-grid" aria-label="発表状況サマリー">
+      <div class="kpi-card lv5">
+        <div class="kpi-head">
+          <span>特別警報</span>
+          <span class="kpi-tag lv5">Lv5相当</span>
+        </div>
+        <div id="kpiLv5Num" class="kpi-num">0</div>
+        <div id="kpiLv5Sub" class="kpi-sub">発表市町村なし</div>
+      </div>
+
+      <div class="kpi-card lv4">
+        <div class="kpi-head">
+          <span>土砂災害警戒等</span>
+          <span class="kpi-tag lv4">Lv4相当</span>
+        </div>
+        <div id="kpiLv4Num" class="kpi-num">0</div>
+        <div id="kpiLv4Sub" class="kpi-sub">発表市町村なし</div>
+      </div>
+
+      <div class="kpi-card lv3">
+        <div class="kpi-head">
+          <span>気象警報</span>
+          <span class="kpi-tag lv3">Lv3相当</span>
+        </div>
+        <div id="kpiLv3Num" class="kpi-num">0</div>
+        <div id="kpiLv3Sub" class="kpi-sub">発表市町村なし</div>
+      </div>
+
+      <div class="kpi-card lv2">
+        <div class="kpi-head">
+          <span>気象注意報</span>
+          <span class="kpi-tag lv2">Lv2相当</span>
+        </div>
+        <div id="kpiLv2Num" class="kpi-num">0</div>
+        <div id="kpiLv2Sub" class="kpi-sub">発表市町村なし</div>
+      </div>
+
+      <div class="kpi-card eq">
+        <div class="kpi-head">
+          <span>最近の地震情報</span>
+          <span class="kpi-tag eq">EARTHQUAKE</span>
+        </div>
+        <div id="kpiEqNum" class="kpi-num">0</div>
+        <div id="kpiEqSub" class="kpi-sub">受信履歴なし</div>
+      </div>
+    </section>
+
+    <div class="main-grid">
+      <section class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">
+            <span>市町村別の発表状況</span>
+            <span id="activeCityCountBadge" class="count-pill">発表中 0市町村</span>
+          </h2>
+          <div class="filter-bar">
+            <button type="button" class="chip-filter is-active" data-city-filter="active">発表中のみ</button>
+            <button type="button" class="chip-filter" data-city-filter="warnOnly">警報・Lv4以上</button>
+            <button type="button" class="chip-filter" data-city-filter="all">全27市町村</button>
+            <input id="citySearchInput" class="search-input" type="text" placeholder="市町村名で絞り込み..." />
+          </div>
+        </div>
+        <div id="cityGrid" class="city-grid"></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">
+            <span>地震・警報・災害 発表タイムライン</span>
+            <span id="alertCountBadge" class="count-pill">0件</span>
+          </h2>
+          <div class="filter-bar">
+            <button type="button" class="chip-filter is-active" data-feed-filter="all">すべて</button>
+            <button type="button" class="chip-filter" data-feed-filter="earthquake">地震のみ</button>
+            <button type="button" class="chip-filter" data-feed-filter="warning">警報・注意報</button>
+            <button type="button" class="chip-filter" data-feed-filter="landslide">土砂・災害</button>
+          </div>
+        </div>
+        <div id="feedList" class="feed-list"></div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const GAS_ENDPOINT_URL = 'https://script.google.com/macros/s/AKfycbz2M1tHZ5jn5kKyPnAD0f_txOE-M_dDRzXLXRELv-hO6HVd0eZuOg24M8NGJpMuSG3T/exec';
+    const POLL_INTERVAL_MS = 60 * 1000;
+
+    const OKAYAMA_MUNICIPALITIES = [
+      { code: '3310000', areaName: '岡山市' },
+      { code: '3320200', areaName: '倉敷市' },
+      { code: '3320300', areaName: '津山市' },
+      { code: '3320400', areaName: '玉野市' },
+      { code: '3320500', areaName: '笠岡市' },
+      { code: '3320700', areaName: '井原市' },
+      { code: '3320800', areaName: '総社市' },
+      { code: '3320900', areaName: '高梁市' },
+      { code: '3321000', areaName: '新見市' },
+      { code: '3321100', areaName: '備前市' },
+      { code: '3321200', areaName: '瀬戸内市' },
+      { code: '3321300', areaName: '赤磐市' },
+      { code: '3321400', areaName: '真庭市' },
+      { code: '3321500', areaName: '美作市' },
+      { code: '3321600', areaName: '浅口市' },
+      { code: '3334600', areaName: '和気町' },
+      { code: '3342300', areaName: '早島町' },
+      { code: '3344500', areaName: '里庄町' },
+      { code: '3346100', areaName: '矢掛町' },
+      { code: '3358600', areaName: '新庄村' },
+      { code: '3360600', areaName: '鏡野町' },
+      { code: '3362200', areaName: '勝央町' },
+      { code: '3362300', areaName: '奈義町' },
+      { code: '3364300', areaName: '西粟倉村' },
+      { code: '3366300', areaName: '久米南町' },
+      { code: '3366600', areaName: '美咲町' },
+      { code: '3368100', areaName: '吉備中央町' }
+    ];
+
+    const SAMPLE_ACTIVE_DATA = [
+      { code: '3310000', areaName: '岡山市', kinds: ['土砂災害警戒情報', '大雨警報', '洪水注意報'], released: false },
+      { code: '3320200', areaName: '倉敷市', kinds: ['大雨特別警報', '暴風警報', '高潮警報'], released: false },
+      { code: '3320400', areaName: '玉野市', kinds: ['大雨警報', '波浪注意報'], released: false },
+      { code: '3320300', areaName: '津山市', kinds: ['雷注意報', '強風注意報'], released: false },
+      { code: '3320800', areaName: '総社市', kinds: ['洪水注意報'], released: false }
+    ];
+
+    const SAMPLE_ALERTS_DATA = [
+      {
+        id: 'sample-eq-1',
+        category: 'earthquake',
+        occurredAt: '14:52',
+        maxSeismicScore: 4,
+        maxSeismicLabel: '4',
+        title: '岡山県南部 震度4',
+        cities: [
+          { areaName: '岡山市北区', kinds: [{ name: '震度4' }] },
+          { areaName: '岡山市中区', kinds: [{ name: '震度4' }] },
+          { areaName: '早島町', kinds: [{ name: '震度4' }] },
+          { areaName: '倉敷市', kinds: [{ name: '震度3' }] },
+          { areaName: '総社市', kinds: [{ name: '震度3' }] }
+        ]
+      },
+      {
+        id: 'sample-landslide-1',
+        category: 'landslide',
+        publishedAt: '14:40',
+        title: '岡山県土砂災害警戒情報 第3号',
+        cities: [
+          { code: '3310000', areaName: '岡山市', kinds: [{ name: '土砂災害警戒情報' }] }
+        ]
+      },
+      {
+        id: 'sample-warn-1',
+        category: 'warning',
+        publishedAt: '14:25',
+        title: '倉敷市 大雨特別警報発表',
+        cities: [
+          { code: '3320200', areaName: '倉敷市', kinds: [{ name: '大雨特別警報' }, { name: '暴風警報' }] }
+        ]
+      }
+    ];
+
+    const els = {
+      statusIndicator: document.getElementById('statusIndicator'),
+      lastUpdatedText: document.getElementById('lastUpdatedText'),
+      refreshBtn: document.getElementById('refreshBtn'),
+      sampleToggleBtn: document.getElementById('sampleToggleBtn'),
+      urgentBanner: document.getElementById('urgentBanner'),
+      urgentBannerText: document.getElementById('urgentBannerText'),
+      kpiLv5Num: document.getElementById('kpiLv5Num'),
+      kpiLv5Sub: document.getElementById('kpiLv5Sub'),
+      kpiLv4Num: document.getElementById('kpiLv4Num'),
+      kpiLv4Sub: document.getElementById('kpiLv4Sub'),
+      kpiLv3Num: document.getElementById('kpiLv3Num'),
+      kpiLv3Sub: document.getElementById('kpiLv3Sub'),
+      kpiLv2Num: document.getElementById('kpiLv2Num'),
+      kpiLv2Sub: document.getElementById('kpiLv2Sub'),
+      kpiEqNum: document.getElementById('kpiEqNum'),
+      kpiEqSub: document.getElementById('kpiEqSub'),
+      activeCityCountBadge: document.getElementById('activeCityCountBadge'),
+      citySearchInput: document.getElementById('citySearchInput'),
+      cityGrid: document.getElementById('cityGrid'),
+      alertCountBadge: document.getElementById('alertCountBadge'),
+      feedList: document.getElementById('feedList')
+    };
+
+    let activeData = [];
+    let alertsData = [];
+    let cityFilterMode = 'active';
+    let feedFilterMode = 'all';
+    let useSampleMode = new URLSearchParams(window.location.search).get('sample') === '1';
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function getJmaLevelMeta(kindName) {
+      const name = String(kindName || '').trim();
+      if (name.includes('特別警報')) {
+        return { level: 5, cls: 'lv5', label: 'Lv5 特別警報' };
+      }
+      if (
+        name.includes('土砂災害警戒情報') ||
+        name.includes('危険警報') ||
+        name.includes('氾濫危険情報') ||
+        name.includes('記録的短時間大雨情報')
+      ) {
+        return { level: 4, cls: 'lv4', label: 'Lv4 危険相当' };
+      }
+      if (name.includes('警報') && !name.includes('注意報')) {
+        return { level: 3, cls: 'lv3', label: 'Lv3 警報' };
+      }
+      if (name) {
+        return { level: 2, cls: 'lv2', label: 'Lv2 注意報' };
+      }
+      return { level: 0, cls: 'none', label: '発表なし' };
+    }
+
+    function getHighestLevel(kinds) {
+      let max = { level: 0, cls: 'none', label: '発表なし' };
+      for (const k of kinds || []) {
+        const meta = getJmaLevelMeta(k);
+        if (meta.level > max.level) max = meta;
+      }
+      return max;
+    }
+
+    function formatTimeLabel(item) {
+      const raw = item.occurredAt || item.publishedAt || item.time || item.updatedAt || '';
+      if (!raw) return '時刻不明';
+      const str = String(raw);
+      const hm = str.match(/(\d{1,2})\s*[:：時]\s*(\d{1,2})/);
+      if (hm) {
+        return `${String(hm[1]).padStart(2, '0')}:${String(hm[2]).padStart(2, '0')}`;
+      }
+      const d = new Date(str);
+      if (!Number.isNaN(d.getTime())) {
+        return d.toLocaleString('ja-JP', {
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+      }
+      return str;
+    }
+
+    function buildMergedCityList() {
+      const activeMap = new Map();
+      for (const row of activeData) {
+        if (!row || row.released) continue;
+        const kinds = Array.isArray(row.kinds) ? row.kinds.filter(Boolean) : [];
+        if (kinds.length === 0) continue;
+        const key = row.code || row.areaName;
+        activeMap.set(key, {
+          code: row.code || '',
+          areaName: row.areaName || '',
+          kinds
+        });
+      }
+
+      const merged = [];
+      const seenKeys = new Set();
+
+      for (const base of OKAYAMA_MUNICIPALITIES) {
+        const hit = activeMap.get(base.code) || activeMap.get(base.areaName);
+        seenKeys.add(base.code);
+        seenKeys.add(base.areaName);
+        const kinds = hit ? hit.kinds : [];
+        const sortedKinds = [...kinds].sort(
+          (a, b) => getJmaLevelMeta(b).level - getJmaLevelMeta(a).level
+        );
+        merged.push({
+          code: base.code,
+          areaName: base.areaName,
+          kinds: sortedKinds,
+          highest: getHighestLevel(sortedKinds)
+        });
+      }
+
+      for (const [key, item] of activeMap.entries()) {
+        if (seenKeys.has(key) || seenKeys.has(item.areaName)) continue;
+        const sortedKinds = [...item.kinds].sort(
+          (a, b) => getJmaLevelMeta(b).level - getJmaLevelMeta(a).level
+        );
+        merged.push({
+          code: item.code,
+          areaName: item.areaName || key,
+          kinds: sortedKinds,
+          highest: getHighestLevel(sortedKinds)
+        });
+      }
+
+      return merged.sort((a, b) => b.highest.level - a.highest.level);
+    }
+
+    function renderKpisAndBanner(mergedCities) {
+      const lv5Cities = mergedCities.filter(c => c.kinds.some(k => getJmaLevelMeta(k).level === 5));
+      const lv4Cities = mergedCities.filter(c => c.kinds.some(k => getJmaLevelMeta(k).level === 4));
+      const lv3Cities = mergedCities.filter(c => c.kinds.some(k => getJmaLevelMeta(k).level === 3));
+      const lv2Cities = mergedCities.filter(c => c.kinds.some(k => getJmaLevelMeta(k).level === 2));
+      const eqAlerts = alertsData.filter(a => (a.category || '') === 'earthquake');
+
+      els.kpiLv5Num.textContent = String(lv5Cities.length);
+      els.kpiLv5Sub.textContent = lv5Cities.length > 0
+        ? lv5Cities.map(c => c.areaName).join('・')
+        : '発表市町村なし';
+
+      els.kpiLv4Num.textContent = String(lv4Cities.length);
+      els.kpiLv4Sub.textContent = lv4Cities.length > 0
+        ? lv4Cities.map(c => c.areaName).join('・')
+        : '発表市町村なし';
+
+      els.kpiLv3Num.textContent = String(lv3Cities.length);
+      els.kpiLv3Sub.textContent = lv3Cities.length > 0
+        ? lv3Cities.map(c => c.areaName).join('・')
+        : '発表市町村なし';
+
+      els.kpiLv2Num.textContent = String(lv2Cities.length);
+      els.kpiLv2Sub.textContent = lv2Cities.length > 0
+        ? lv2Cities.map(c => c.areaName).join('・')
+        : '発表市町村なし';
+
+      els.kpiEqNum.textContent = String(eqAlerts.length);
+      if (eqAlerts.length > 0) {
+        const latestEq = eqAlerts[0];
+        const maxLabel = latestEq.maxSeismicLabel ? `最大震度${String(latestEq.maxSeismicLabel).replace(/^震度/, '')}` : '';
+        els.kpiEqSub.textContent = `最新 ${formatTimeLabel(latestEq)} ${maxLabel}`;
+      } else {
+        els.kpiEqSub.textContent = '受信履歴なし';
+      }
+
+      const urgentParts = [];
+      if (lv5Cities.length > 0) {
+        urgentParts.push(`【特別警報】${lv5Cities.map(c => c.areaName).join('・')}`);
+      }
+      if (lv4Cities.length > 0) {
+        urgentParts.push(`【Lv4相当】${lv4Cities.map(c => c.areaName).join('・')}`);
+      }
+      const strongEq = eqAlerts.find(e => Number(e.maxSeismicScore) >= 4);
+      if (strongEq) {
+        urgentParts.push(`【地震】${formatTimeLabel(strongEq)} 震度${String(strongEq.maxSeismicLabel || '4').replace(/^震度/, '')}`);
+      }
+
+      if (urgentParts.length > 0) {
+        els.urgentBannerText.textContent = urgentParts.join(' ／ ');
+        els.urgentBanner.classList.add('show');
+      } else {
+        els.urgentBanner.classList.remove('show');
+      }
+    }
+
+    function renderCityGrid(mergedCities) {
+      const activeTotal = mergedCities.filter(c => c.kinds.length > 0).length;
+      els.activeCityCountBadge.textContent = `発表中 ${activeTotal}市町村`;
+
+      const keyword = els.citySearchInput.value.trim();
+      const filtered = mergedCities.filter(c => {
+        if (keyword && !c.areaName.includes(keyword)) return false;
+        if (cityFilterMode === 'active') return c.kinds.length > 0;
+        if (cityFilterMode === 'warnOnly') return c.highest.level >= 3;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        els.cityGrid.innerHTML = `<div class="empty-box" style="grid-column: 1 / -1;">該当する発表中の警報・注意報はありません。</div>`;
+        return;
+      }
+
+      els.cityGrid.innerHTML = filtered.map(city => {
+        const badgesHtml = city.kinds.length > 0
+          ? city.kinds.map(k => {
+              const meta = getJmaLevelMeta(k);
+              return `<span class="kind-badge ${meta.cls}">${escapeHtml(k)}</span>`;
+            }).join('')
+          : `<span class="kind-badge none">現在発表なし</span>`;
+
+        return `
+          <article class="city-card ${city.highest.cls}">
+            <div class="city-card-top">
+              <span class="city-card-name">${escapeHtml(city.areaName)}</span>
+              <span class="city-level-label">${escapeHtml(city.highest.label)}</span>
+            </div>
+            <div class="badge-list">${badgesHtml}</div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function getCategoryMeta(cat) {
+      if (cat === 'earthquake') return { cls: 'cat-earthquake', label: '地震情報' };
+      if (cat === 'landslide') return { cls: 'cat-landslide', label: '土砂・災害' };
+      return { cls: 'cat-warning', label: '気象警報・注意報' };
+    }
+
+    function renderFeedList() {
+      const filtered = alertsData.filter(item => {
+        if (feedFilterMode === 'all') return true;
+        return (item.category || 'warning') === feedFilterMode;
+      });
+
+      els.alertCountBadge.textContent = `${filtered.length}件`;
+
+      if (filtered.length === 0) {
+        els.feedList.innerHTML = `<div class="empty-box">表示対象の地震・警報・災害履歴はありません。</div>`;
+        return;
+      }
+
+      els.feedList.innerHTML = filtered.map(item => {
+        const cat = item.category || 'warning';
+        const catMeta = getCategoryMeta(cat);
+        const timeStr = formatTimeLabel(item);
+        const cities = Array.isArray(item.cities) ? item.cities : [];
+
+        let titleText = item.title || '';
+        if (!titleText) {
+          if (cat === 'earthquake') {
+            const maxS = item.maxSeismicLabel ? `最大震度${String(item.maxSeismicLabel).replace(/^震度/, '')}` : '';
+            titleText = `岡山県内 地震情報 ${maxS}`.trim();
+          } else {
+            titleText = '気象・災害情報';
+          }
+        }
+
+        let detailHtml = '';
+        if (cat === 'earthquake' && cities.length > 0) {
+          const pills = cities.map(c => {
+            const rawKind = Array.isArray(c.kinds) && c.kinds[0]
+              ? (typeof c.kinds[0] === 'string' ? c.kinds[0] : c.kinds[0].name)
+              : (c.seismicLabel || '');
+            return `<span class="seismic-pill"><strong>${escapeHtml(rawKind)}</strong>${escapeHtml(c.areaName || '')}</span>`;
+          }).join('');
+          detailHtml = `<div class="seismic-pills">${pills}</div>`;
+        } else if (cities.length > 0) {
+          const summary = cities.map(c => {
+            const kNames = Array.isArray(c.kinds)
+              ? c.kinds.map(k => (typeof k === 'string' ? k : k.name)).filter(Boolean).join('・')
+              : '';
+            return kNames ? `${c.areaName}（${kNames}）` : c.areaName;
+          }).join(' ／ ');
+          detailHtml = `<div class="feed-detail">${escapeHtml(summary)}</div>`;
+        }
+
+        return `
+          <article class="feed-item ${catMeta.cls}">
+            <div class="feed-meta">
+              <span class="feed-cat-tag ${catMeta.cls}">${catMeta.label}</span>
+              <span>${escapeHtml(timeStr)}</span>
+            </div>
+            <div class="feed-title">${escapeHtml(titleText)}</div>
+            ${detailHtml}
+          </article>
+        `;
+      }).join('');
+    }
+
+    function renderAll() {
+      const mergedCities = buildMergedCityList();
+      renderKpisAndBanner(mergedCities);
+      renderCityGrid(mergedCities);
+      renderFeedList();
+    }
+
+    async function loadDashboardData() {
+      els.sampleToggleBtn.classList.toggle('is-active', useSampleMode);
+      els.sampleToggleBtn.textContent = useSampleMode
+        ? 'サンプル表示中（ライブへ戻す）'
+        : 'サンプル表示（テスト用）';
+
+      if (useSampleMode) {
+        activeData = SAMPLE_ACTIVE_DATA;
+        alertsData = SAMPLE_ALERTS_DATA;
+        els.statusIndicator.className = 'live-dot is-sample';
+        els.statusIndicator.textContent = 'サンプルデータ表示中';
+        els.lastUpdatedText.textContent = `表示更新: ${new Date().toLocaleTimeString('ja-JP')}`;
+        renderAll();
+        return;
+      }
+
+      try {
+        els.statusIndicator.className = 'live-dot';
+        els.statusIndicator.textContent = 'データ取得中...';
+
+        const [activeRes, alertsRes] = await Promise.all([
+          fetch(`${GAS_ENDPOINT_URL}?mode=active`, { cache: 'no-store' }),
+          fetch(`${GAS_ENDPOINT_URL}?mode=alerts`, { cache: 'no-store' })
+        ]);
+
+        if (!activeRes.ok || !alertsRes.ok) {
+          throw new Error(`HTTP ${activeRes.status} / ${alertsRes.status}`);
+        }
+
+        const activeJson = await activeRes.json();
+        const alertsJson = await alertsRes.json();
+
+        activeData = Array.isArray(activeJson) ? activeJson : [];
+        alertsData = Array.isArray(alertsJson) ? alertsJson : [];
+
+        els.statusIndicator.className = 'live-dot';
+        els.statusIndicator.textContent = 'リアルタイム監視中';
+        els.lastUpdatedText.textContent = `最終更新: ${new Date().toLocaleTimeString('ja-JP')}`;
+        renderAll();
+      } catch (err) {
+        console.error('Dashboard fetch error:', err);
+        els.statusIndicator.className = 'live-dot is-error';
+        els.statusIndicator.textContent = `取得エラー（${err.message}）`;
+        renderAll();
+      }
+    }
+
+    document.querySelectorAll('[data-city-filter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        cityFilterMode = btn.dataset.cityFilter;
+        document.querySelectorAll('[data-city-filter]').forEach(b => {
+          b.classList.toggle('is-active', b === btn);
+        });
+        renderCityGrid(buildMergedCityList());
+      });
+    });
+
+    document.querySelectorAll('[data-feed-filter]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        feedFilterMode = btn.dataset.feedFilter;
+        document.querySelectorAll('[data-feed-filter]').forEach(b => {
+          b.classList.toggle('is-active', b === btn);
+        });
+        renderFeedList();
+      });
+    });
+
+    els.citySearchInput.addEventListener('input', () => {
+      renderCityGrid(buildMergedCityList());
+    });
+
+    els.refreshBtn.addEventListener('click', () => {
+      loadDashboardData();
+    });
+
+    els.sampleToggleBtn.addEventListener('click', () => {
+      useSampleMode = !useSampleMode;
+      loadDashboardData();
+    });
+
+    loadDashboardData();
+    setInterval(loadDashboardData, POLL_INTERVAL_MS);
+  </script>
+</body>
+</html>
