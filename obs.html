@@ -3,513 +3,474 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OBS 岡山県 気象・災害オーバーレイ</title>
+  <title>岡山県 災害オーバーレイ 設定（index.html）</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
   <style>
-    :root {
-      --telop-size: 32px;
-      --telop-top-lines: 3;
-      --chip-scale: 2;
-      --chip-offset-y: 25px;
-    }
     * {
       box-sizing: border-box;
     }
-    html, body {
+    body {
       margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      background: transparent;
-      color: #ffffff;
+      padding: 20px;
+      background: #0f172a;
+      color: #f8fafc;
       font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
-      overflow: hidden;
+      line-height: 1.5;
     }
-    .overlay-root {
-      width: 100%;
-      height: 100%;
-      padding: 16px 20px;
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
       display: flex;
       flex-direction: column;
-      justify-content: flex-start;
-      gap: 10px;
+      gap: 16px;
     }
-    .overlay-root.pos-bottom {
-      justify-content: flex-end;
-    }
-
-    /* 背景なし・タグなしのニュース速報テキスト */
-    .telop-bar {
-      display: none;
-      width: 100%;
-      max-width: 100%;
-      margin-top: calc(1.5em * var(--telop-top-lines));
-      padding: 4px 12px;
-      background: transparent;
-      border: none;
-      box-shadow: none;
-      text-align: center;
-      animation: telopSlideIn 0.22s ease-out;
-    }
-    .telop-bar.show {
-      display: block;
-    }
-    .telop-text {
-      display: inline-block;
-      max-width: 100%;
-      font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
-      font-size: var(--telop-size);
+    h1 {
+      margin: 0;
+      font-size: 20px;
       font-weight: 700;
-      line-height: 1.5;
-      letter-spacing: 0.03em;
-      color: #ffffff;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      text-shadow:
-        0 0 6px rgba(0, 0, 0, 0.98),
-        0 2px 6px rgba(0, 0, 0, 0.98),
-        2px 0 0 rgba(0, 0, 0, 0.9),
-        -2px 0 0 rgba(0, 0, 0, 0.9),
-        0 2px 0 rgba(0, 0, 0, 0.9),
-        0 -2px 0 rgba(0, 0, 0, 0.9);
     }
-    .telop-bar.cat-landslide .telop-text {
-      color: #fecaca;
+    .sub {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: #94a3b8;
     }
-    .telop-bar.cat-earthquake .telop-text {
-      color: #ede9fe;
+    .card {
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
     }
-
-    /* 現在発表中の警報・注意報（解除済みは非表示・1つずつ切替表示） */
-    .active-strip-wrap {
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #f1f5f9;
+      border-bottom: 1px solid #334155;
+      padding-bottom: 6px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    input[type="color"] {
+      width: 100%;
+      height: 38px;
+      padding: 2px 4px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      cursor: pointer;
+    }
+    .toggle-row {
       display: flex;
       align-items: center;
-      margin-top: var(--chip-offset-y);
-      max-width: 1440px;
-      min-height: calc(34px * var(--chip-scale));
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #0f172a;
+      border: 1px solid #334155;
     }
-    .active-strip-wrap:empty,
-    .active-strip-wrap.hidden-by-telop {
-      display: none;
-      min-height: 0;
-    }
-    .city-chip {
-      display: inline-flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: calc(6px * var(--chip-scale));
-      background: rgba(17, 24, 39, 0.84);
-      border-left: calc(4px * var(--chip-scale)) solid #ef4444;
-      border-radius: calc(4px * var(--chip-scale));
-      padding: calc(5px * var(--chip-scale)) calc(12px * var(--chip-scale));
-      font-size: calc(14px * var(--chip-scale));
-      line-height: 1.3;
-      width: fit-content;
-      max-width: 100%;
-      animation: chipFade 0.2s ease-out;
-    }
-    .city-name {
-      font-weight: 700;
-      color: #ffffff;
-    }
-    .kind-pill {
-      padding: calc(1px * var(--chip-scale)) calc(8px * var(--chip-scale));
-      border-radius: calc(3px * var(--chip-scale));
-      font-size: calc(12px * var(--chip-scale));
+    .toggle-label {
+      font-size: 14px;
       font-weight: 500;
-      color: #ffffff;
-      background: #d97706;
     }
-    .kind-pill.warn {
-      background: #dc2626;
+    .toggle-desc {
+      font-size: 12px;
+      color: #94a3b8;
     }
-
-    .diag-note {
-      display: none;
-      position: fixed;
-      right: 12px;
-      bottom: 12px;
-      background: rgba(17, 24, 39, 0.9);
-      color: #fca5a5;
-      border: 1px solid #ef4444;
-      border-radius: 4px;
-      padding: 4px 8px;
-      font-size: 11px;
-      max-width: 480px;
+    input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      accent-color: #38bdf8;
+      cursor: pointer;
+    }
+    .url-box {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: #020617;
+      color: #7dd3fc;
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
       word-break: break-all;
     }
-    .diag-note.show {
-      display: block;
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
     }
-
-    @keyframes telopSlideIn {
-      from {
-        opacity: 0;
-        transform: translateY(-6px);
-      }
-      to {
-        opacity: 1;
-        transform: translateY(0);
-      }
+    button {
+      padding: 9px 14px;
+      border-radius: 6px;
+      border: none;
+      font-size: 13px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      background: #0284c7;
+      color: #ffffff;
     }
-    @keyframes chipFade {
-      from {
-        opacity: 0;
-      }
-      to {
-        opacity: 1;
-      }
+    button:hover {
+      background: #0369a1;
+    }
+    button.secondary {
+      background: #334155;
+      color: #f8fafc;
+    }
+    button.secondary:hover {
+      background: #475569;
+    }
+    .copied-msg {
+      font-size: 12px;
+      color: #4ade80;
+      min-height: 18px;
     }
   </style>
 </head>
 <body>
-  <div id="overlayRoot" class="overlay-root">
-    <div id="telopBar" class="telop-bar">
-      <div id="telopText" class="telop-text"></div>
+  <div class="container">
+    <div>
+      <h1>OBS災害オーバーレイ 設定パネル</h1>
+      <p class="sub">設定を変更するとOBSブラウザソース用URLが自動生成されます。設定はブラウザに自動保存されます。</p>
     </div>
 
-    <div id="activeStripWrap" class="active-strip-wrap"></div>
+    <div class="card">
+      <div class="card-title">基本・表示フィルタ</div>
+      <div class="grid-2">
+        <label class="field">
+          <span>obs.html のベースURL（空欄なら同じフォルダの obs.html）</span>
+          <input id="obsBaseUrl" type="text" placeholder="./obs.html" />
+        </label>
+        <label class="field">
+          <span>対象市町村</span>
+          <select id="citySelect">
+            <option value="ALL">岡山県全域（ALL）</option>
+            <option value="3310000">岡山市</option>
+            <option value="3320200">倉敷市</option>
+            <option value="3320300">津山市</option>
+            <option value="3320400">玉野市</option>
+            <option value="3320500">笠岡市</option>
+            <option value="3320700">井原市</option>
+            <option value="3320800">総社市</option>
+            <option value="3320900">高梁市</option>
+            <option value="3321000">新見市</option>
+            <option value="3321100">備前市</option>
+            <option value="3321200">瀬戸内市</option>
+            <option value="3321300">赤磐市</option>
+            <option value="3321400">真庭市</option>
+            <option value="3321500">美作市</option>
+            <option value="3321600">浅口市</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>地震 最小震度しきい値</span>
+          <select id="minSeismicSelect">
+            <option value="1">震度1以上</option>
+            <option value="2">震度2以上</option>
+            <option value="3" selected>震度3以上</option>
+            <option value="4">震度4以上</option>
+            <option value="5">震度5弱以上</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>全体の縦位置</span>
+          <select id="positionSelect">
+            <option value="top" selected>上部（top）</option>
+            <option value="bottom">下部（bottom）</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <div class="toggle-label">注意報の表示</div>
+          <div class="toggle-desc">OFFにすると市町村チップ・テロップから「注意報」を除外します（警報・特別警報のみ表示）。</div>
+        </div>
+        <input id="showAdvisoryCheck" type="checkbox" checked />
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">チップのスタイル設定</div>
+      <div class="grid-2">
+        <label class="field">
+          <span>チップの大きさ倍率（デフォルト: 2）</span>
+          <input id="chipScaleInput" type="number" step="0.1" min="0.5" max="4" value="2" />
+        </label>
+        <label class="field">
+          <span>チップの縦オフセット px（下へ移動: 25）</span>
+          <input id="chipOffsetYInput" type="number" step="1" min="-500" max="1000" value="25" />
+        </label>
+        <label class="field">
+          <span>チップ切替間隔（秒）</span>
+          <input id="rotateSecInput" type="number" step="1" min="2" max="60" value="5" />
+        </label>
+        <label class="field">
+          <span>チップ背景の不透明度（0〜1）</span>
+          <input id="chipAlphaInput" type="number" step="0.05" min="0" max="1" value="0.84" />
+        </label>
+        <label class="field">
+          <span>チップ背景色</span>
+          <input id="chipBgInput" type="color" value="#111827" />
+        </label>
+        <label class="field">
+          <span>チップ文字色</span>
+          <input id="chipTextInput" type="color" value="#ffffff" />
+        </label>
+        <label class="field">
+          <span>チップ左ライン色</span>
+          <input id="chipBorderInput" type="color" value="#ef4444" />
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">速報テロップのスタイル設定</div>
+      <div class="grid-2">
+        <label class="field">
+          <span>テロップ フォントサイズ px（デフォルト: 32）</span>
+          <input id="telopSizeInput" type="number" step="1" min="14" max="96" value="32" />
+        </label>
+        <label class="field">
+          <span>テロップ上部余白の行数（デフォルト: 3）</span>
+          <input id="telopTopLinesInput" type="number" step="0.5" min="0" max="12" value="3" />
+        </label>
+        <label class="field">
+          <span>テロップ表示時間（秒）</span>
+          <input id="durationInput" type="number" step="1" min="3" max="120" value="12" />
+        </label>
+        <label class="field">
+          <span>テロップ文字色</span>
+          <input id="telopTextInput" type="color" value="#ffffff" />
+        </label>
+        <label class="field">
+          <span>テロップ縁取り色</span>
+          <input id="telopStrokeInput" type="color" value="#000000" />
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">生成された OBS ブラウザソース URL</div>
+      <div id="generatedUrlBox" class="url-box"></div>
+      <div id="previewUrlBox" class="url-box"></div>
+      <div class="btn-row">
+        <button id="copyObsUrlBtn" type="button">OBS用URLをコピー</button>
+        <button id="copyPreviewUrlBtn" type="button" class="secondary">プレビュー用URLをコピー</button>
+        <button id="resetBtn" type="button" class="secondary">初期値に戻す</button>
+      </div>
+      <div id="copiedMsg" class="copied-msg"></div>
+    </div>
   </div>
-  <div id="diagNote" class="diag-note"></div>
 
   <script>
-    const GAS_ENDPOINT_URL = 'https://script.google.com/macros/s/AKfycbz2M1tHZ5jn5kKyPnAD0f_txOE-M_dDRzXLXRELv-hO6HVd0eZuOg24M8NGJpMuSG3T/exec';
+    const STORAGE_KEY = 'okayama_obs_config_v1';
 
-    const POLL_INTERVAL_MS = 60 * 1000;
-    const SEEN_OBS_KEY = 'okayama_obs_seen_ids_v1';
+    const els = {
+      obsBaseUrl: document.getElementById('obsBaseUrl'),
+      citySelect: document.getElementById('citySelect'),
+      minSeismicSelect: document.getElementById('minSeismicSelect'),
+      positionSelect: document.getElementById('positionSelect'),
+      showAdvisoryCheck: document.getElementById('showAdvisoryCheck'),
+      chipScaleInput: document.getElementById('chipScaleInput'),
+      chipOffsetYInput: document.getElementById('chipOffsetYInput'),
+      rotateSecInput: document.getElementById('rotateSecInput'),
+      chipAlphaInput: document.getElementById('chipAlphaInput'),
+      chipBgInput: document.getElementById('chipBgInput'),
+      chipTextInput: document.getElementById('chipTextInput'),
+      chipBorderInput: document.getElementById('chipBorderInput'),
+      telopSizeInput: document.getElementById('telopSizeInput'),
+      telopTopLinesInput: document.getElementById('telopTopLinesInput'),
+      durationInput: document.getElementById('durationInput'),
+      telopTextInput: document.getElementById('telopTextInput'),
+      telopStrokeInput: document.getElementById('telopStrokeInput'),
+      generatedUrlBox: document.getElementById('generatedUrlBox'),
+      previewUrlBox: document.getElementById('previewUrlBox'),
+      copyObsUrlBtn: document.getElementById('copyObsUrlBtn'),
+      copyPreviewUrlBtn: document.getElementById('copyPreviewUrlBtn'),
+      resetBtn: document.getElementById('resetBtn'),
+      copiedMsg: document.getElementById('copiedMsg')
+    };
 
-    const params = new URLSearchParams(window.location.search);
-    const targetCity = params.get('city') || 'ALL';
-    const minSeismic = Number(params.get('minSeismic') || '3');
-    const position = params.get('position') || 'top';
-    const telopDurationSec = Number(params.get('duration') || '12');
-    const rotateSec = Math.max(2, Number(params.get('rotateSec') || '5'));
-    const hideActiveStrip = params.get('hideActive') === '1';
-    const showAdvisory = params.get('showAdvisory') !== '0';
-    const chipScale = Math.max(0.5, Number(params.get('chipScale') || '2'));
-    const chipOffsetY = Number(params.get('chipOffsetY') || '25');
-    const telopSize = Math.max(12, Number(params.get('telopSize') || '32'));
-    const telopTopLines = Math.max(0, Number(params.get('telopTopLines') || '3'));
-    const isPreview = params.get('preview') === '1';
-    const isDebug = params.get('debug') === '1';
+    const DEFAULTS = {
+      obsBaseUrl: '',
+      city: 'ALL',
+      minSeismic: '3',
+      position: 'top',
+      showAdvisory: true,
+      chipScale: '2',
+      chipOffsetY: '25',
+      rotateSec: '5',
+      chipAlpha: '0.84',
+      chipBg: '#111827',
+      chipText: '#ffffff',
+      chipBorder: '#ef4444',
+      telopSize: '32',
+      telopTopLines: '3',
+      duration: '12',
+      telopText: '#ffffff',
+      telopStroke: '#000000'
+    };
 
-    document.documentElement.style.setProperty('--telop-size', `${telopSize}px`);
-    document.documentElement.style.setProperty('--telop-top-lines', `${telopTopLines}`);
-    document.documentElement.style.setProperty('--chip-scale', `${chipScale}`);
-    document.documentElement.style.setProperty('--chip-offset-y', `${chipOffsetY}px`);
-
-    const allowedCategories = new Set(
-      (params.get('cat') || 'warning,landslide,earthquake')
-        .split(',')
-        .map(s => s.trim())
-        .filter(Boolean)
-    );
-
-    const overlayRootEl = document.getElementById('overlayRoot');
-    const telopBarEl = document.getElementById('telopBar');
-    const telopTextEl = document.getElementById('telopText');
-    const activeStripWrapEl = document.getElementById('activeStripWrap');
-    const diagNoteEl = document.getElementById('diagNote');
-
-    if (position === 'bottom') {
-      overlayRootEl.classList.add('pos-bottom');
-    }
-    if (hideActiveStrip) {
-      activeStripWrapEl.style.display = 'none';
-    }
-
-    let telopTimer = null;
-    let rotateTimer = null;
-    let rotatableCities = [];
-    let currentChipIndex = 0;
-    let isTelopActive = false;
-
-    function isAdvisoryKind(name) {
-      return typeof name === 'string' && name.includes('注意報');
+    function stripHash(hex) {
+      return String(hex || '').replace(/^#/, '');
     }
 
-    function filterKindsByAdvisory(kinds) {
-      if (!Array.isArray(kinds)) return [];
-      if (showAdvisory) return kinds;
-      return kinds.filter(k => !isAdvisoryKind(k));
-    }
-
-    function setDiag(message, isError) {
-      if (!isDebug && !isError) {
-        diagNoteEl.classList.remove('show');
-        return;
+    function getDefaultObsUrl() {
+      const custom = els.obsBaseUrl.value.trim();
+      if (custom) return custom;
+      const loc = window.location;
+      if (loc.protocol === 'http:' || loc.protocol === 'https:') {
+        const dir = loc.pathname.endsWith('/')
+          ? loc.pathname
+          : loc.pathname.substring(0, loc.pathname.lastIndexOf('/') + 1);
+        return `${loc.origin}${dir}obs.html`;
       }
-      diagNoteEl.textContent = message;
-      diagNoteEl.style.color = isError ? '#fca5a5' : '#93c5fd';
-      diagNoteEl.style.borderColor = isError ? '#ef4444' : '#3b82f6';
-      diagNoteEl.classList.add('show');
+      return './obs.html';
     }
 
-    function getSeenSet() {
-      try {
-        const raw = localStorage.getItem(SEEN_OBS_KEY);
-        const arr = raw ? JSON.parse(raw) : [];
-        return new Set(Array.isArray(arr) ? arr : []);
-      } catch (e) {
-        return new Set();
-      }
+    function readConfig() {
+      return {
+        obsBaseUrl: els.obsBaseUrl.value.trim(),
+        city: els.citySelect.value,
+        minSeismic: els.minSeismicSelect.value,
+        position: els.positionSelect.value,
+        showAdvisory: els.showAdvisoryCheck.checked,
+        chipScale: els.chipScaleInput.value || '2',
+        chipOffsetY: els.chipOffsetYInput.value || '25',
+        rotateSec: els.rotateSecInput.value || '5',
+        chipAlpha: els.chipAlphaInput.value || '0.84',
+        chipBg: els.chipBgInput.value || '#111827',
+        chipText: els.chipTextInput.value || '#ffffff',
+        chipBorder: els.chipBorderInput.value || '#ef4444',
+        telopSize: els.telopSizeInput.value || '32',
+        telopTopLines: els.telopTopLinesInput.value || '3',
+        duration: els.durationInput.value || '12',
+        telopText: els.telopTextInput.value || '#ffffff',
+        telopStroke: els.telopStrokeInput.value || '#000000'
+      };
     }
 
-    function saveSeenSet(set) {
-      try {
-        localStorage.setItem(SEEN_OBS_KEY, JSON.stringify(Array.from(set).slice(-300)));
-      } catch (e) {
-        // ストレージ制限時は無視
-      }
+    function applyConfig(cfg) {
+      const merged = { ...DEFAULTS, ...cfg };
+      els.obsBaseUrl.value = merged.obsBaseUrl;
+      els.citySelect.value = merged.city;
+      els.minSeismicSelect.value = merged.minSeismic;
+      els.positionSelect.value = merged.position;
+      els.showAdvisoryCheck.checked = Boolean(merged.showAdvisory);
+      els.chipScaleInput.value = merged.chipScale;
+      els.chipOffsetYInput.value = merged.chipOffsetY;
+      els.rotateSecInput.value = merged.rotateSec;
+      els.chipAlphaInput.value = merged.chipAlpha;
+      els.chipBgInput.value = merged.chipBg;
+      els.chipTextInput.value = merged.chipText;
+      els.chipBorderInput.value = merged.chipBorder;
+      els.telopSizeInput.value = merged.telopSize;
+      els.telopTopLinesInput.value = merged.telopTopLines;
+      els.durationInput.value = merged.duration;
+      els.telopTextInput.value = merged.telopText;
+      els.telopStrokeInput.value = merged.telopStroke;
     }
 
-    function matchesCity(itemOrCity) {
-      if (!targetCity || targetCity === 'ALL') return true;
-      if (itemOrCity.code) {
-        return itemOrCity.code === targetCity || itemOrCity.code === '3300000';
-      }
-      if (Array.isArray(itemOrCity.cities) && itemOrCity.cities.length > 0) {
-        return itemOrCity.cities.some(c => c.code === targetCity || c.code === '3300000');
-      }
-      return true;
-    }
-
-    function matchesAlertFilter(item) {
-      const cat = item.category || 'warning';
-      if (!allowedCategories.has(cat)) return false;
-      if (cat === 'earthquake') {
-        const score = Number(item.maxSeismicScore) || 0;
-        if (score < minSeismic) return false;
-      }
-      return matchesCity(item);
-    }
-
-    function buildNewsSentence(item) {
-      const cat = item.category || 'warning';
-
-      if (cat === 'earthquake') {
-        const maxPart = item.maxSeismicLabel ? `最大震度${item.maxSeismicLabel}` : '震度情報';
-        if (Array.isArray(item.cities) && item.cities.length > 0) {
-          const filteredCities = targetCity !== 'ALL'
-            ? item.cities.filter(c => c.code === targetCity)
-            : item.cities;
-          const list = filteredCities.length > 0 ? filteredCities : item.cities;
-          const cityDetails = list
-            .slice(0, 4)
-            .map(c => {
-              const k = Array.isArray(c.kinds) && c.kinds[0] ? c.kinds[0].name : '';
-              return k ? `${c.areaName}:${k}` : c.areaName;
-            })
-            .join(' ');
-          return cityDetails
-            ? `岡山県で ${maxPart} が観測されました（${cityDetails}）`
-            : `岡山県で ${maxPart} が観測されました`;
-        }
-        return `岡山県で ${maxPart} が観測されました`;
-      }
-
-      if (Array.isArray(item.cities) && item.cities.length > 0) {
-        const filteredCities = targetCity !== 'ALL'
-          ? item.cities.filter(c => c.code === targetCity)
-          : item.cities;
-        const list = filteredCities.length > 0 ? filteredCities : item.cities;
-
-        const sentences = list.slice(0, 3).map(c => {
-          const rawNames = Array.isArray(c.kinds) ? c.kinds.map(k => k.name) : [];
-          const filteredNames = filterKindsByAdvisory(rawNames);
-          const kindsSpaceSeparated = filteredNames.length > 0
-            ? filteredNames.join(' ')
-            : (item.title || '気象・災害情報');
-          return `${c.areaName}に ${kindsSpaceSeparated} が発表されました`;
-        });
-
-        return sentences.join(' ');
-      }
-
-      return item.title ? `${item.title} が発表されました` : '気象・災害情報が発表されました';
-    }
-
-    function syncChipVisibility() {
-      if (hideActiveStrip || isTelopActive) {
-        activeStripWrapEl.classList.add('hidden-by-telop');
-      } else {
-        activeStripWrapEl.classList.remove('hidden-by-telop');
-      }
-    }
-
-    function showNewsTelop(item) {
-      const cat = item.category || 'warning';
-      const sentence = buildNewsSentence(item);
-
-      isTelopActive = true;
-      syncChipVisibility();
-
-      telopBarEl.className = 'telop-bar show cat-' + cat;
-      telopTextEl.textContent = sentence;
-
-      if (telopTimer) clearTimeout(telopTimer);
-      telopTimer = setTimeout(() => {
-        telopBarEl.classList.remove('show');
-        isTelopActive = false;
-        syncChipVisibility();
-        startChipRotation();
-      }, Math.max(3, telopDurationSec) * 1000);
-    }
-
-    function renderSingleCityChip(city) {
-      const pills = city.kinds.map(kindName => {
-        const isWarn = kindName.includes('警報') && !kindName.includes('注意報');
-        const cls = isWarn ? 'kind-pill warn' : 'kind-pill';
-        return `<span class="${cls}">${escapeHtml(kindName)}</span>`;
-      }).join('');
-
-      activeStripWrapEl.innerHTML = `
-        <div class="city-chip">
-          <span class="city-name">${escapeHtml(city.areaName || '')}</span>
-          ${pills}
-        </div>
-      `;
-    }
-
-    function stopChipRotation() {
-      if (rotateTimer) {
-        clearInterval(rotateTimer);
-        rotateTimer = null;
-      }
-    }
-
-    function startChipRotation() {
-      stopChipRotation();
-      syncChipVisibility();
-      if (hideActiveStrip || isTelopActive || rotatableCities.length === 0) {
-        if (rotatableCities.length === 0) {
-          activeStripWrapEl.innerHTML = '';
-        }
-        return;
-      }
-      if (currentChipIndex >= rotatableCities.length) {
-        currentChipIndex = 0;
-      }
-      renderSingleCityChip(rotatableCities[currentChipIndex]);
-
-      if (rotatableCities.length > 1) {
-        rotateTimer = setInterval(() => {
-          currentChipIndex = (currentChipIndex + 1) % rotatableCities.length;
-          renderSingleCityChip(rotatableCities[currentChipIndex]);
-        }, rotateSec * 1000);
-      }
-    }
-
-    function updateRotatableCities(activeList) {
-      if (hideActiveStrip) {
-        stopChipRotation();
-        activeStripWrapEl.innerHTML = '';
-        return;
-      }
-
-      rotatableCities = (Array.isArray(activeList) ? activeList : [])
-        .filter(city => {
-          if (city.released) return false;
-          return matchesCity(city);
-        })
-        .map(city => ({
-          ...city,
-          kinds: filterKindsByAdvisory(city.kinds)
-        }))
-        .filter(city => city.kinds.length > 0);
-
-      startChipRotation();
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    async function pollObsOverlay() {
-      if (!GAS_ENDPOINT_URL || GAS_ENDPOINT_URL === 'YOUR_GAS_WEB_APP_URL') {
-        setDiag('GAS_ENDPOINT_URL 未設定', true);
-        return;
-      }
-
-      try {
-        const [activeRes, alertsRes] = await Promise.all([
-          fetch(`${GAS_ENDPOINT_URL}?mode=active`, { cache: 'no-store' }),
-          fetch(`${GAS_ENDPOINT_URL}?mode=alerts`, { cache: 'no-store' })
-        ]);
-
-        if (!activeRes.ok || !alertsRes.ok) {
-          setDiag(`HTTPエラー: active=${activeRes.status}, alerts=${alertsRes.status}`, true);
-          return;
-        }
-
-        const activeJson = await activeRes.json();
-        const alertsJson = await alertsRes.json();
-
-        updateRotatableCities(activeJson);
-
-        const alerts = Array.isArray(alertsJson) ? alertsJson : [];
-        const seenSet = getSeenSet();
-        let latestNewMatch = null;
-
-        for (const item of alerts) {
-          if (!item.id || seenSet.has(item.id)) continue;
-          seenSet.add(item.id);
-          if (matchesAlertFilter(item) && !latestNewMatch) {
-            latestNewMatch = item;
-          }
-        }
-
-        saveSeenSet(seenSet);
-        if (latestNewMatch) {
-          showNewsTelop(latestNewMatch);
-        }
-
-        const activeCount = Array.isArray(activeJson) ? activeJson.length : 0;
-        setDiag(`OK active=${activeCount} alerts=${alerts.length} (${new Date().toLocaleTimeString('ja-JP')})`, false);
-      } catch (err) {
-        console.error('OBS poll error:', err);
-        setDiag(`通信/パースエラー: ${err.message}`, true);
-      }
-    }
-
-    if (isPreview) {
-      updateRotatableCities([
-        {
-          code: '3310000',
-          areaName: '岡山市',
-          kinds: ['大雨警報', '洪水注意報'],
-          released: false
-        },
-        {
-          code: '3320200',
-          areaName: '倉敷市',
-          kinds: ['強風注意報'],
-          released: false
-        },
-        {
-          code: '3320800',
-          areaName: '総社市',
-          kinds: [],
-          released: true
-        }
-      ]);
-      showNewsTelop({
-        category: 'warning',
-        title: '岡山市：大雨警報',
-        cities: [{ code: '3310000', areaName: '岡山市', kinds: [{ name: '大雨警報' }, { name: '洪水注意報' }] }]
+    function buildObsUrl(extraParams = {}) {
+      const cfg = readConfig();
+      const base = getDefaultObsUrl();
+      const search = new URLSearchParams({
+        city: cfg.city,
+        minSeismic: cfg.minSeismic,
+        position: cfg.position,
+        showAdvisory: cfg.showAdvisory ? '1' : '0',
+        chipScale: cfg.chipScale,
+        chipOffsetY: cfg.chipOffsetY,
+        rotateSec: cfg.rotateSec,
+        chipAlpha: cfg.chipAlpha,
+        chipBg: stripHash(cfg.chipBg),
+        chipText: stripHash(cfg.chipText),
+        chipBorder: stripHash(cfg.chipBorder),
+        telopSize: cfg.telopSize,
+        telopTopLines: cfg.telopTopLines,
+        duration: cfg.duration,
+        telopText: stripHash(cfg.telopText),
+        telopStroke: stripHash(cfg.telopStroke),
+        ...extraParams
       });
-      setDiag('PREVIEW MODE', false);
-    } else {
-      pollObsOverlay();
-      setInterval(pollObsOverlay, POLL_INTERVAL_MS);
+      return `${base}?${search.toString()}`;
     }
+
+    function refreshUrls() {
+      const cfg = readConfig();
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+      } catch (e) {
+        // 保存不可時は無視
+      }
+      els.generatedUrlBox.textContent = buildObsUrl();
+      els.previewUrlBox.textContent = buildObsUrl({ preview: '1' });
+    }
+
+    async function copyText(text, label) {
+      try {
+        await navigator.clipboard.writeText(text);
+        els.copiedMsg.textContent = `${label}をコピーしました。`;
+      } catch (e) {
+        els.copiedMsg.textContent = 'コピーに失敗しました。URL枠から手動でコピーしてください。';
+      }
+    }
+
+    Object.values(els).forEach(el => {
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT')) {
+        el.addEventListener('input', refreshUrls);
+        el.addEventListener('change', refreshUrls);
+      }
+    });
+
+    els.copyObsUrlBtn.addEventListener('click', () => {
+      copyText(buildObsUrl(), 'OBS用URL');
+    });
+
+    els.copyPreviewUrlBtn.addEventListener('click', () => {
+      copyText(buildObsUrl({ preview: '1' }), 'プレビュー用URL');
+    });
+
+    els.resetBtn.addEventListener('click', () => {
+      applyConfig(DEFAULTS);
+      refreshUrls();
+      els.copiedMsg.textContent = '初期値に戻しました。';
+    });
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      applyConfig(saved);
+    } catch (e) {
+      applyConfig(DEFAULTS);
+    }
+    refreshUrls();
   </script>
 </body>
 </html>
