@@ -107,7 +107,6 @@
       }
     }
 
-    /* アコーディオンカード */
     .acc-card {
       background: var(--bg-card);
       border: 1px solid var(--border-subtle);
@@ -196,7 +195,6 @@
       margin-bottom: 6px;
     }
 
-    /* ボタン選択グループ */
     .choice-group {
       display: flex;
       flex-wrap: wrap;
@@ -321,7 +319,6 @@
       cursor: pointer;
     }
 
-    /* リアルタイムプレビュー枠 */
     .preview-stage {
       position: relative;
       min-height: 280px;
@@ -483,7 +480,7 @@
       background: #334155;
     }
 
-    .copied-msg {
+    .status-msg {
       font-size: 12px;
       color: #4ade80;
       min-height: 18px;
@@ -495,7 +492,7 @@
     <header class="top-bar">
       <div>
         <h1 class="brand-title">岡山県 災害オーバーレイ 設定パネル</h1>
-        <p class="brand-sub">各ブロックを開閉しながらボタンで選択・調整し、OBSブラウザソース用URLを生成できます。</p>
+        <p class="brand-sub">設定は自動保存され、同じドメインの obs.html にURL変更なしで反映されます。</p>
       </div>
       <div class="preset-group">
         <button id="presetStandardBtn" type="button" class="action-btn secondary">標準プリセット</button>
@@ -506,7 +503,6 @@
 
     <div class="workspace">
       <div class="col-stack">
-        <!-- 1. 基本・表示フィルタ（アコーディオン） -->
         <section class="acc-card is-open" data-acc>
           <button type="button" class="acc-trigger" aria-expanded="true">
             <span class="acc-left">
@@ -557,7 +553,6 @@
           </div>
         </section>
 
-        <!-- 2. 市町村チップのスタイル（アコーディオン） -->
         <section class="acc-card is-open" data-acc>
           <button type="button" class="acc-trigger" aria-expanded="true">
             <span class="acc-left">
@@ -624,7 +619,6 @@
           </div>
         </section>
 
-        <!-- 3. 速報テロップのスタイル（アコーディオン） -->
         <section class="acc-card is-open" data-acc>
           <button type="button" class="acc-trigger" aria-expanded="true">
             <span class="acc-left">
@@ -678,7 +672,6 @@
       </div>
 
       <div class="sticky-col">
-        <!-- リアルタイムプレビュー（アコーディオン） -->
         <section class="acc-card is-open" data-acc>
           <button type="button" class="acc-trigger" aria-expanded="true">
             <span class="acc-left">
@@ -704,27 +697,26 @@
           </div>
         </section>
 
-        <!-- OBSブラウザソース用URL（アコーディオン） -->
         <section class="acc-card is-open" data-acc>
           <button type="button" class="acc-trigger" aria-expanded="true">
             <span class="acc-left">
-              <h2 class="acc-title">OBS ブラウザソース用 URL</h2>
-              <span class="acc-tag">EXPORT</span>
+              <h2 class="acc-title">OBS ブラウザソース用 URL（固定URLで自動反映）</h2>
+              <span class="acc-tag">AUTO SYNC</span>
             </span>
             <span class="acc-chevron">▼</span>
           </button>
           <div class="acc-panel">
-            <div class="url-label">本番用 URL</div>
+            <div class="url-label">固定OBS用 URL（パラメータ不要・設定自動同期）</div>
             <div id="generatedUrlBox" class="url-box"></div>
 
             <div class="url-label">テスト確認用 URL（?preview=1）</div>
             <div id="previewUrlBox" class="url-box"></div>
 
             <div class="btn-row">
-              <button id="copyObsUrlBtn" type="button" class="action-btn">本番用URLをコピー</button>
+              <button id="copyObsUrlBtn" type="button" class="action-btn">固定OBS用URLをコピー</button>
               <button id="copyPreviewUrlBtn" type="button" class="action-btn secondary">プレビュー用URLをコピー</button>
             </div>
-            <div id="copiedMsg" class="copied-msg"></div>
+            <div id="statusMsg" class="status-msg"></div>
           </div>
         </section>
       </div>
@@ -732,7 +724,7 @@
   </div>
 
   <script>
-    const STORAGE_KEY = 'okayama_obs_config_v2';
+    const CONFIG_STORAGE_KEY = 'okayama_obs_live_config_v1';
 
     const CITY_OPTIONS = [
       { code: 'ALL', label: '岡山県全域' },
@@ -795,7 +787,7 @@
       presetStandardBtn: document.getElementById('presetStandardBtn'),
       presetWarningOnlyBtn: document.getElementById('presetWarningOnlyBtn'),
       resetBtn: document.getElementById('resetBtn'),
-      copiedMsg: document.getElementById('copiedMsg')
+      statusMsg: document.getElementById('statusMsg')
     };
 
     const DEFAULTS = {
@@ -804,16 +796,16 @@
       minSeismic: '3',
       position: 'top',
       showAdvisory: true,
-      chipScale: '2',
-      chipOffsetY: '25',
-      rotateSec: '5',
-      chipAlpha: '0.84',
+      chipScale: 2,
+      chipOffsetY: 25,
+      rotateSec: 5,
+      chipAlpha: 0.84,
       chipBg: '#111827',
       chipText: '#ffffff',
       chipBorder: '#ef4444',
-      telopSize: '32',
-      telopTopLines: '3',
-      duration: '12',
+      telopSize: 32,
+      telopTopLines: 3,
+      duration: 12,
       telopText: '#ffffff',
       telopStroke: '#000000'
     };
@@ -828,6 +820,29 @@
     let pvShowTelop = false;
     let pvChipIdx = 0;
 
+    function hexToRgba(hex, alpha) {
+      const clean = String(hex || '#111827').replace('#', '');
+      const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
+      const r = parseInt(full.slice(0, 2), 16) || 17;
+      const g = parseInt(full.slice(2, 4), 16) || 24;
+      const b = parseInt(full.slice(4, 6), 16) || 39;
+      const a = Math.min(1, Math.max(0, Number(alpha)));
+      return `rgba(${r}, ${g}, ${b}, ${Number.isNaN(a) ? 0.84 : a})`;
+    }
+
+    function getDefaultObsUrl() {
+      const custom = els.obsBaseUrl.value.trim();
+      if (custom) return custom;
+      const loc = window.location;
+      if (loc.protocol === 'http:' || loc.protocol === 'https:') {
+        const dir = loc.pathname.endsWith('/')
+          ? loc.pathname
+          : loc.pathname.substring(0, loc.pathname.lastIndexOf('/') + 1);
+        return `${loc.origin}${dir}obs.html`;
+      }
+      return './obs.html';
+    }
+
     function buildCityButtons() {
       els.cityButtons.innerHTML = '';
       CITY_OPTIONS.forEach(opt => {
@@ -839,7 +854,7 @@
         btn.addEventListener('click', () => {
           state.city = opt.code;
           syncChoiceButtons();
-          refreshAll();
+          refreshAll('市町村を更新し、OBSへ同期しました。');
         });
         els.cityButtons.appendChild(btn);
       });
@@ -850,7 +865,7 @@
         btn.addEventListener('click', () => {
           state[key] = btn.dataset.val;
           syncChoiceButtons();
-          refreshAll();
+          refreshAll('設定を更新し、OBSへ同期しました。');
         });
       });
     }
@@ -877,58 +892,32 @@
       });
     }
 
-    function stripHash(hex) {
-      return String(hex || '').replace(/^#/, '');
-    }
-
-    function hexToRgba(hex, alpha) {
-      const clean = String(hex || '#111827').replace('#', '');
-      const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
-      const r = parseInt(full.slice(0, 2), 16) || 17;
-      const g = parseInt(full.slice(2, 4), 16) || 24;
-      const b = parseInt(full.slice(4, 6), 16) || 39;
-      const a = Math.min(1, Math.max(0, Number(alpha)));
-      return `rgba(${r}, ${g}, ${b}, ${Number.isNaN(a) ? 0.84 : a})`;
-    }
-
-    function getDefaultObsUrl() {
-      const custom = els.obsBaseUrl.value.trim();
-      if (custom) return custom;
-      const loc = window.location;
-      if (loc.protocol === 'http:' || loc.protocol === 'https:') {
-        const dir = loc.pathname.endsWith('/')
-          ? loc.pathname
-          : loc.pathname.substring(0, loc.pathname.lastIndexOf('/') + 1);
-        return `${loc.origin}${dir}obs.html`;
-      }
-      return './obs.html';
-    }
-
     function readConfig() {
       return {
         obsBaseUrl: els.obsBaseUrl.value.trim(),
         city: state.city,
-        minSeismic: state.minSeismic,
-        position: state.position,
+        minSeismic: Number(els.minSeismic) || 3,
+        position: state.position || 'top',
         showAdvisory: els.showAdvisoryCheck.checked,
-        chipScale: els.chipScaleInput.value || '2',
-        chipOffsetY: els.chipOffsetYInput.value || '25',
-        rotateSec: els.rotateSecInput.value || '5',
-        chipAlpha: els.chipAlphaInput.value || '0.84',
+        chipScale: Math.max(0.5, Number(els.chipScaleInput.value) || 2),
+        chipOffsetY: Number(els.chipOffsetYInput.value) || 0,
+        rotateSec: Math.max(2, Number(els.rotateSecInput.value) || 5),
+        chipAlpha: Math.min(1, Math.max(0, Number(els.chipAlphaInput.value) || 0)),
         chipBg: els.chipBgInput.value || '#111827',
         chipText: els.chipTextInput.value || '#ffffff',
         chipBorder: els.chipBorderInput.value || '#ef4444',
-        telopSize: els.telopSizeInput.value || '32',
-        telopTopLines: els.telopTopLinesInput.value || '3',
-        duration: els.durationInput.value || '12',
+        telopSize: Math.max(12, Number(els.telopSizeInput.value) || 32),
+        telopTopLines: Math.max(0, Number(els.telopTopLinesInput.value) || 0),
+        duration: Math.max(3, Number(els.durationInput.value) || 12),
         telopText: els.telopTextInput.value || '#ffffff',
-        telopStroke: els.telopStrokeInput.value || '#000000'
+        telopStroke: els.telopStrokeInput.value || '#000000',
+        updatedAt: Date.now()
       };
     }
 
     function applyConfig(cfg) {
       state = { ...DEFAULTS, ...cfg };
-      els.obsBaseUrl.value = state.obsBaseUrl;
+      els.obsBaseUrl.value = state.obsBaseUrl || '';
       els.showAdvisoryCheck.checked = Boolean(state.showAdvisory);
 
       els.chipScaleInput.value = state.chipScale;
@@ -959,30 +948,25 @@
     }
 
     function syncBadges(cfg) {
-      const scaleNum = Number(cfg.chipScale) || 2;
-      const offsetNum = Number(cfg.chipOffsetY) || 0;
-      const alphaNum = Number(cfg.chipAlpha) || 0;
-      const sizeNum = Number(cfg.telopSize) || 32;
-      const linesNum = Number(cfg.telopTopLines) || 0;
-
-      els.chipScaleBadge.textContent = `${scaleNum.toFixed(1)}x`;
+      els.chipScaleBadge.textContent = `${Number(cfg.chipScale).toFixed(1)}x`;
+      const offsetNum = Number(cfg.chipOffsetY);
       els.chipOffsetYBadge.textContent = `${offsetNum >= 0 ? '+' : ''}${offsetNum}px`;
-      els.chipAlphaBadge.textContent = alphaNum.toFixed(2);
-      els.telopSizeBadge.textContent = `${sizeNum}px`;
-      els.telopTopLinesBadge.textContent = `${linesNum}行`;
+      els.chipAlphaBadge.textContent = Number(cfg.chipAlpha).toFixed(2);
+      els.telopSizeBadge.textContent = `${Number(cfg.telopSize)}px`;
+      els.telopTopLinesBadge.textContent = `${Number(cfg.telopTopLines)}行`;
     }
 
     function renderLivePreview(cfg) {
       const stageStyle = els.previewStage.style;
-      stageStyle.setProperty('--pv-telop-size', `${Math.max(12, Number(cfg.telopSize) || 32)}px`);
-      stageStyle.setProperty('--pv-telop-top-lines', `${Math.max(0, Number(cfg.telopTopLines) || 3)}`);
-      stageStyle.setProperty('--pv-telop-text', cfg.telopText || '#ffffff');
-      stageStyle.setProperty('--pv-telop-stroke', cfg.telopStroke || '#000000');
-      stageStyle.setProperty('--pv-chip-scale', `${Math.max(0.5, Number(cfg.chipScale) || 2)}`);
-      stageStyle.setProperty('--pv-chip-offset-y', `${Number(cfg.chipOffsetY) || 25}px`);
+      stageStyle.setProperty('--pv-telop-size', `${cfg.telopSize}px`);
+      stageStyle.setProperty('--pv-telop-top-lines', `${cfg.telopTopLines}`);
+      stageStyle.setProperty('--pv-telop-text', cfg.telopText);
+      stageStyle.setProperty('--pv-telop-stroke', cfg.telopStroke);
+      stageStyle.setProperty('--pv-chip-scale', `${cfg.chipScale}`);
+      stageStyle.setProperty('--pv-chip-offset-y', `${cfg.chipOffsetY}px`);
       stageStyle.setProperty('--pv-chip-bg', hexToRgba(cfg.chipBg, cfg.chipAlpha));
-      stageStyle.setProperty('--pv-chip-text', cfg.chipText || '#ffffff');
-      stageStyle.setProperty('--pv-chip-border', cfg.chipBorder || '#ef4444');
+      stageStyle.setProperty('--pv-chip-text', cfg.chipText);
+      stageStyle.setProperty('--pv-chip-border', cfg.chipBorder);
 
       els.previewStage.classList.toggle('pos-bottom', cfg.position === 'bottom');
 
@@ -1021,62 +1005,41 @@
       els.pvChip.innerHTML = `<span class="pv-city">${current.areaName}</span>${pills}`;
     }
 
-    function buildObsUrl(extraParams = {}) {
-      const cfg = readConfig();
-      const base = getDefaultObsUrl();
-      const search = new URLSearchParams({
-        city: cfg.city,
-        minSeismic: cfg.minSeismic,
-        position: cfg.position,
-        showAdvisory: cfg.showAdvisory ? '1' : '0',
-        chipScale: cfg.chipScale,
-        chipOffsetY: cfg.chipOffsetY,
-        rotateSec: cfg.rotateSec,
-        chipAlpha: cfg.chipAlpha,
-        chipBg: stripHash(cfg.chipBg),
-        chipText: stripHash(cfg.chipText),
-        chipBorder: stripHash(cfg.chipBorder),
-        telopSize: cfg.telopSize,
-        telopTopLines: cfg.telopTopLines,
-        duration: cfg.duration,
-        telopText: stripHash(cfg.telopText),
-        telopStroke: stripHash(cfg.telopStroke),
-        ...extraParams
-      });
-      return `${base}?${search.toString()}`;
-    }
-
-    function refreshAll() {
+    function refreshAll(message) {
       const cfg = readConfig();
       state = { ...state, ...cfg };
       syncBadges(cfg);
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
+        localStorage.setItem(CONFIG_STORAGE_KEY, JSON.stringify(cfg));
       } catch (e) {
         // 保存不可時は無視
       }
-      els.generatedUrlBox.textContent = buildObsUrl();
-      els.previewUrlBox.textContent = buildObsUrl({ preview: '1' });
+      const baseUrl = getDefaultObsUrl();
+      els.generatedUrlBox.textContent = baseUrl;
+      els.previewUrlBox.textContent = `${baseUrl}${baseUrl.includes('?') ? '&' : '?'}preview=1`;
       renderLivePreview(cfg);
+      if (message) {
+        els.statusMsg.textContent = message;
+      }
     }
 
     function bindRangeAndNumber(rangeEl, numberEl) {
       rangeEl.addEventListener('input', () => {
         numberEl.value = rangeEl.value;
-        refreshAll();
+        refreshAll('設定を保存し、OBSへ同期しました。');
       });
       numberEl.addEventListener('input', () => {
         rangeEl.value = numberEl.value;
-        refreshAll();
+        refreshAll('設定を保存し、OBSへ同期しました。');
       });
     }
 
     async function copyText(text, label) {
       try {
         await navigator.clipboard.writeText(text);
-        els.copiedMsg.textContent = `${label}をコピーしました。`;
+        els.statusMsg.textContent = `${label}をコピーしました。`;
       } catch (e) {
-        els.copiedMsg.textContent = 'コピーに失敗しました。URL枠から手動でコピーしてください。';
+        els.statusMsg.textContent = 'コピーに失敗しました。URL枠から手動でコピーしてください。';
       }
     }
 
@@ -1102,8 +1065,8 @@
       els.telopTextInput,
       els.telopStrokeInput
     ].forEach(el => {
-      el.addEventListener('input', refreshAll);
-      el.addEventListener('change', refreshAll);
+      el.addEventListener('input', () => refreshAll('設定を保存し、OBSへ同期しました。'));
+      el.addEventListener('change', () => refreshAll('設定を保存し、OBSへ同期しました。'));
     });
 
     els.togglePreviewTelopBtn.addEventListener('click', () => {
@@ -1117,45 +1080,43 @@
     });
 
     els.copyObsUrlBtn.addEventListener('click', () => {
-      copyText(buildObsUrl(), '本番用URL');
+      copyText(getDefaultObsUrl(), '固定OBS用URL');
     });
 
     els.copyPreviewUrlBtn.addEventListener('click', () => {
-      copyText(buildObsUrl({ preview: '1' }), 'プレビュー用URL');
+      const baseUrl = getDefaultObsUrl();
+      copyText(`${baseUrl}${baseUrl.includes('?') ? '&' : '?'}preview=1`, 'プレビュー用URL');
     });
 
     els.presetStandardBtn.addEventListener('click', () => {
       applyConfig(DEFAULTS);
-      refreshAll();
-      els.copiedMsg.textContent = '標準プリセットを適用しました。';
+      refreshAll('標準プリセットを適用し、OBSへ同期しました。');
     });
 
     els.presetWarningOnlyBtn.addEventListener('click', () => {
       applyConfig({
         ...DEFAULTS,
         showAdvisory: false,
-        chipScale: '2.2',
-        telopSize: '36'
+        chipScale: 2.2,
+        telopSize: 36
       });
-      refreshAll();
-      els.copiedMsg.textContent = '警報のみ集中プリセットを適用しました。';
+      refreshAll('警報のみ集中プリセットを適用し、OBSへ同期しました。');
     });
 
     els.resetBtn.addEventListener('click', () => {
       applyConfig(DEFAULTS);
       pvShowTelop = false;
       pvChipIdx = 0;
-      refreshAll();
-      els.copiedMsg.textContent = '初期値に戻しました。';
+      refreshAll('初期値に戻し、OBSへ同期しました。');
     });
 
     try {
-      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      const saved = JSON.parse(localStorage.getItem(CONFIG_STORAGE_KEY) || '{}');
       applyConfig(saved);
     } catch (e) {
       applyConfig(DEFAULTS);
     }
-    refreshAll();
+    refreshAll('現在の設定を読み込みました。');
   </script>
 </body>
 </html>
