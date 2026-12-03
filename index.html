@@ -322,6 +322,45 @@
       cursor: pointer;
     }
 
+    .level-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      font-size: 11px;
+      align-items: center;
+    }
+
+    .legend-badge {
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+
+    .legend-badge.lv5 {
+      background: #0c000c;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.72);
+    }
+
+    .legend-badge.lv4 {
+      background: #7e22ce;
+      color: #ffffff;
+    }
+
+    .legend-badge.lv3 {
+      background: #dc2626;
+      color: #ffffff;
+    }
+
+    .legend-badge.lv2 {
+      background: #facc15;
+      color: #111827;
+    }
+
     .preview-stage {
       position: relative;
       min-height: 340px;
@@ -350,7 +389,7 @@
       --pv-chip-offset-y: 25px;
       --pv-chip-bg: rgba(17, 24, 39, 0.84);
       --pv-chip-text: #ffffff;
-      --pv-chip-border: #ef4444;
+      --pv-chip-border: #dc2626;
     }
 
     .preview-stage.pos-bottom {
@@ -487,13 +526,31 @@
       padding: calc(1px * var(--pv-chip-scale)) calc(8px * var(--pv-chip-scale));
       border-radius: calc(3px * var(--pv-chip-scale));
       font-size: calc(12px * var(--pv-chip-scale));
-      font-weight: 500;
-      color: #ffffff;
-      background: #d97706;
+      font-weight: 700;
+      color: #111827;
+      background: #facc15;
     }
 
+    .pv-pill.lv2 {
+      background: #facc15;
+      color: #111827;
+    }
+
+    .pv-pill.lv3,
     .pv-pill.warn {
       background: #dc2626;
+      color: #ffffff;
+    }
+
+    .pv-pill.lv4 {
+      background: #7e22ce;
+      color: #ffffff;
+    }
+
+    .pv-pill.lv5 {
+      background: #0c000c;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.72);
     }
 
     .pv-empty-note {
@@ -640,6 +697,22 @@
             <span class="acc-chevron">▼</span>
           </button>
           <div class="acc-panel">
+            <div class="level-legend">
+              <span style="color:#cbd5e1;font-weight:700;">気象庁 警戒レベル配色:</span>
+              <span class="legend-badge lv5">Lv5 特別警報（黒）</span>
+              <span class="legend-badge lv4">Lv4 土砂災害警戒等（紫）</span>
+              <span class="legend-badge lv3">Lv3 警報（赤）</span>
+              <span class="legend-badge lv2">Lv2 注意報（黄）</span>
+            </div>
+
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">チップ左ライン色を最高警戒レベルに自動連動</div>
+                <div class="toggle-desc">ONにすると、その市町村で発表中の最高警戒レベルの色（黒・紫・赤・黄）を左ラインに自動適用します。</div>
+              </div>
+              <input id="jmaLevelBorderCheck" type="checkbox" checked />
+            </div>
+
             <div class="grid-2">
               <label class="field">
                 <div class="field-top">
@@ -690,8 +763,8 @@
                 <input id="chipTextInput" type="color" value="#ffffff" />
               </label>
               <label class="field">
-                <span>チップ左ライン色</span>
-                <input id="chipBorderInput" type="color" value="#ef4444" />
+                <span>チップ左ライン色（自動連動OFF時）</span>
+                <input id="chipBorderInput" type="color" value="#dc2626" />
               </label>
             </div>
           </div>
@@ -804,7 +877,7 @@
             <div class="url-label">固定OBS用 URL（パラメータ不要・設定自動同期）</div>
             <div id="generatedUrlBox" class="url-box"></div>
 
-            <div class="url-label">OBS 地震プレビュー用 URL（?preview=1）</div>
+            <div class="url-label">OBS プレビュー用 URL（?preview=1）</div>
             <div id="previewUrlBox" class="url-box"></div>
 
             <div class="btn-row">
@@ -846,6 +919,7 @@
       minSeismicButtons: document.getElementById('minSeismicButtons'),
       positionButtons: document.getElementById('positionButtons'),
       showAdvisoryCheck: document.getElementById('showAdvisoryCheck'),
+      jmaLevelBorderCheck: document.getElementById('jmaLevelBorderCheck'),
       earthquakeVerticalCheck: document.getElementById('earthquakeVerticalCheck'),
       chipScaleRange: document.getElementById('chipScaleRange'),
       chipScaleInput: document.getElementById('chipScaleInput'),
@@ -897,6 +971,7 @@
       minSeismic: 3,
       position: 'top',
       showAdvisory: true,
+      jmaLevelBorderSync: true,
       earthquakeVerticalLeft: true,
       chipScale: 2,
       chipOffsetY: 25,
@@ -904,7 +979,7 @@
       chipAlpha: 0.84,
       chipBg: '#111827',
       chipText: '#ffffff',
-      chipBorder: '#ef4444',
+      chipBorder: '#dc2626',
       telopSize: 32,
       telopTopLines: 3,
       chunkSec: 10,
@@ -914,9 +989,9 @@
     };
 
     const SAMPLE_CITIES = [
-      { code: '3310000', areaName: '岡山市', kinds: ['大雨警報', '洪水注意報'] },
-      { code: '3320200', areaName: '倉敷市', kinds: ['強風注意報'] },
-      { code: '3320300', areaName: '津山市', kinds: ['雷注意報', '大雨警報'] }
+      { code: '3310000', areaName: '岡山市', kinds: ['土砂災害警戒情報', '大雨警報', '洪水注意報'] },
+      { code: '3320200', areaName: '倉敷市', kinds: ['大雨特別警報', '暴風警報'] },
+      { code: '3320300', areaName: '津山市', kinds: ['強風注意報', '雷注意報'] }
     ];
 
     const SAMPLE_EQ_EVENT = {
@@ -938,6 +1013,36 @@
     let pvAutoTimer = null;
     let pvChipIdx = 0;
     let isAutoCycleRunning = false;
+
+    function getJmaAlertLevelMeta(kindName) {
+      const name = String(kindName || '').trim();
+      if (name.includes('特別警報')) {
+        return { level: 5, cls: 'lv5', color: '#0c000c', borderColor: '#3f3f46' };
+      }
+      if (
+        name.includes('土砂災害警戒情報') ||
+        name.includes('氾濫危険情報') ||
+        name.includes('記録的短時間大雨情報')
+      ) {
+        return { level: 4, cls: 'lv4', color: '#7e22ce', borderColor: '#7e22ce' };
+      }
+      if (name.includes('警報') && !name.includes('注意報')) {
+        return { level: 3, cls: 'lv3', color: '#dc2626', borderColor: '#dc2626' };
+      }
+      return { level: 2, cls: 'lv2', color: '#facc15', borderColor: '#facc15' };
+    }
+
+    function getHighestLevelBorderColor(kinds, fallbackColor) {
+      if (!Array.isArray(kinds) || kinds.length === 0) return fallbackColor;
+      let highest = { level: 0, borderColor: fallbackColor };
+      for (const k of kinds) {
+        const meta = getJmaAlertLevelMeta(k);
+        if (meta.level > highest.level) {
+          highest = meta;
+        }
+      }
+      return highest.borderColor;
+    }
 
     function syncAutoCycleButton() {
       els.toggleAutoCycleBtn.classList.toggle('is-active', isAutoCycleRunning);
@@ -1118,6 +1223,7 @@
         minSeismic: Number(els.minSeismic) || 3,
         position: state.position || 'top',
         showAdvisory: els.showAdvisoryCheck.checked,
+        jmaLevelBorderSync: els.jmaLevelBorderCheck.checked,
         earthquakeVerticalLeft: els.earthquakeVerticalCheck.checked,
         chipScale: Math.max(0.5, Number(els.chipScaleInput.value) || 2),
         chipOffsetY: Number(els.chipOffsetYInput.value) || 0,
@@ -1125,7 +1231,7 @@
         chipAlpha: Math.min(1, Math.max(0, Number(els.chipAlphaInput.value) || 0)),
         chipBg: els.chipBgInput.value || '#111827',
         chipText: els.chipTextInput.value || '#ffffff',
-        chipBorder: els.chipBorderInput.value || '#ef4444',
+        chipBorder: els.chipBorderInput.value || '#dc2626',
         telopSize: Math.max(12, Number(els.telopSizeInput.value) || 32),
         telopTopLines: Math.max(0, Number(els.telopTopLinesInput.value) || 0),
         chunkSec: safeChunkSec,
@@ -1143,6 +1249,7 @@
 
       els.obsBaseUrl.value = state.obsBaseUrl || '';
       els.showAdvisoryCheck.checked = Boolean(state.showAdvisory);
+      els.jmaLevelBorderCheck.checked = state.jmaLevelBorderSync !== false;
       els.earthquakeVerticalCheck.checked = state.earthquakeVerticalLeft !== false;
 
       els.chipScaleInput.value = state.chipScale;
@@ -1206,8 +1313,6 @@
       syncAutoCycleButton();
 
       const cfg = readConfig();
-      const isEqVertical = cfg.earthquakeVerticalLeft;
-      const eqChunks = buildSampleEarthquakeChunks(cfg, isEqVertical);
       const chunkMs = Math.max(10, Number(cfg.chunkSec) || 10) * 1000;
       const warnMs = Math.max(10, Number(cfg.duration) || 12) * 1000;
       const chipMs = Math.max(2, Number(cfg.rotateSec) || 5) * 1000;
@@ -1355,9 +1460,16 @@
       }
 
       const current = visibleChips[pvChipIdx % visibleChips.length];
-      const pills = current.kinds.map(k => {
-        const isWarn = k.includes('警報') && !k.includes('注意報');
-        return `<span class="pv-pill ${isWarn ? 'warn' : ''}">${escapeHtml(k)}</span>`;
+      const sortedKinds = [...current.kinds].sort(
+        (a, b) => getJmaAlertLevelMeta(b).level - getJmaAlertLevelMeta(a).level
+      );
+      els.pvChip.style.borderLeftColor = cfg.jmaLevelBorderSync
+        ? getHighestLevelBorderColor(sortedKinds, cfg.chipBorder)
+        : cfg.chipBorder;
+
+      const pills = sortedKinds.map(k => {
+        const meta = getJmaAlertLevelMeta(k);
+        return `<span class="pv-pill ${meta.cls}">${escapeHtml(k)}</span>`;
       }).join('');
       els.pvChip.innerHTML = `<span class="pv-city">${escapeHtml(current.areaName)}</span>${pills}`;
     }
@@ -1420,6 +1532,7 @@
     [
       els.obsBaseUrl,
       els.showAdvisoryCheck,
+      els.jmaLevelBorderCheck,
       els.earthquakeVerticalCheck,
       els.rotateSecInput,
       els.chipBgInput,
