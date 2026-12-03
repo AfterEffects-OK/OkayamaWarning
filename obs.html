@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OBS 岡山県 気象・災害オーバーレイ</title>
+  <title>OBS 岡山県 気象・災害速報テロップ</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Yusei+Magic&display=swap" rel="stylesheet" />
@@ -28,7 +28,6 @@
       display: flex;
       flex-direction: column;
       justify-content: flex-start;
-      gap: 10px;
     }
     .overlay-root.pos-bottom {
       justify-content: flex-end;
@@ -87,53 +86,6 @@
         0 0 2px rgba(0, 0, 0, 0.95);
     }
 
-    /* 現在発表中の警報・注意報（解除済みは非表示）のコンパクト一覧 */
-    .active-strip-wrap {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      max-width: 720px;
-    }
-    .active-header {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      width: fit-content;
-      padding: 3px 9px;
-      border-radius: 4px;
-      background: rgba(15, 23, 42, 0.78);
-      font-size: 11px;
-      color: #e5e7eb;
-      letter-spacing: 0.03em;
-    }
-    .city-chip {
-      display: inline-flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 6px;
-      background: rgba(17, 24, 39, 0.84);
-      border-left: 4px solid #ef4444;
-      border-radius: 4px;
-      padding: 5px 10px;
-      font-size: 13px;
-      width: fit-content;
-      max-width: 100%;
-    }
-    .city-name {
-      font-weight: bold;
-      color: #ffffff;
-    }
-    .kind-pill {
-      padding: 1px 7px;
-      border-radius: 3px;
-      font-size: 12px;
-      color: #ffffff;
-      background: #d97706;
-    }
-    .kind-pill.warn {
-      background: #dc2626;
-    }
-
     @keyframes telopSlideIn {
       from {
         opacity: 0;
@@ -152,8 +104,6 @@
       <span id="telopBadge" class="telop-badge">速報</span>
       <span id="telopText" class="telop-text"></span>
     </div>
-
-    <div id="activeStripWrap" class="active-strip-wrap"></div>
   </div>
 
   <script>
@@ -168,7 +118,6 @@
     const minSeismic = Number(params.get('minSeismic') || '3');
     const position = params.get('position') || 'top'; // 'top' または 'bottom'
     const telopDurationSec = Number(params.get('duration') || '12');
-    const hideActiveStrip = params.get('hideActive') === '1';
     const isPreview = params.get('preview') === '1';
 
     const allowedCategories = new Set(
@@ -182,13 +131,9 @@
     const telopBarEl = document.getElementById('telopBar');
     const telopBadgeEl = document.getElementById('telopBadge');
     const telopTextEl = document.getElementById('telopText');
-    const activeStripWrapEl = document.getElementById('activeStripWrap');
 
     if (position === 'bottom') {
       overlayRootEl.classList.add('pos-bottom');
-    }
-    if (hideActiveStrip) {
-      activeStripWrapEl.style.display = 'none';
     }
 
     let telopTimer = null;
@@ -207,13 +152,10 @@
       localStorage.setItem(SEEN_OBS_KEY, JSON.stringify(Array.from(set).slice(-300)));
     }
 
-    function matchesCity(itemOrCity) {
+    function matchesCity(item) {
       if (!targetCity || targetCity === 'ALL') return true;
-      if (itemOrCity.code) {
-        return itemOrCity.code === targetCity || itemOrCity.code === '3300000';
-      }
-      if (Array.isArray(itemOrCity.cities) && itemOrCity.cities.length > 0) {
-        return itemOrCity.cities.some(c => c.code === targetCity || c.code === '3300000');
+      if (Array.isArray(item.cities) && item.cities.length > 0) {
+        return item.cities.some(c => c.code === targetCity || c.code === '3300000');
       }
       return true;
     }
@@ -291,71 +233,16 @@
       }, Math.max(3, telopDurationSec) * 1000);
     }
 
-    function renderActiveStrip(activeList) {
-      if (hideActiveStrip) {
-        activeStripWrapEl.innerHTML = '';
-        return;
-      }
-
-      // 解除フラグON（released === true）または有効種別なしは表示から除外
-      const visibleCities = (Array.isArray(activeList) ? activeList : []).filter(city => {
-        const isReleased = Boolean(city.released) || !Array.isArray(city.kinds) || city.kinds.length === 0;
-        if (isReleased) return false;
-        return matchesCity(city);
-      });
-
-      if (visibleCities.length === 0) {
-        activeStripWrapEl.innerHTML = '';
-        return;
-      }
-
-      const chipsHtml = visibleCities.slice(0, 10).map(city => {
-        const pills = city.kinds.map(kindName => {
-          const isWarn = kindName.includes('警報') && !kindName.includes('注意報');
-          const cls = isWarn ? 'kind-pill warn' : 'kind-pill';
-          return `<span class="${cls}">${escapeHtml(kindName)}</span>`;
-        }).join('');
-
-        return `
-          <div class="city-chip">
-            <span class="city-name">${escapeHtml(city.areaName || '')}</span>
-            ${pills}
-          </div>
-        `;
-      }).join('');
-
-      activeStripWrapEl.innerHTML = `
-        <div class="active-header">現在発表中の警報・注意報（解除済み非表示）</div>
-        ${chipsHtml}
-      `;
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    async function pollObsOverlay() {
+    async function pollObsAlerts() {
       if (!GAS_ENDPOINT_URL || GAS_ENDPOINT_URL === 'YOUR_GAS_WEB_APP_URL') {
         return;
       }
 
       try {
-        const [activeRes, alertsRes] = await Promise.all([
-          fetch(`${GAS_ENDPOINT_URL}?mode=active`, { cache: 'no-store' }),
-          fetch(`${GAS_ENDPOINT_URL}?mode=alerts`, { cache: 'no-store' })
-        ]);
+        const res = await fetch(`${GAS_ENDPOINT_URL}?mode=alerts`, { cache: 'no-store' });
+        if (!res.ok) return;
 
-        if (!activeRes.ok || !alertsRes.ok) return;
-
-        const activeJson = await activeRes.json();
-        const alertsJson = await alertsRes.json();
-
-        renderActiveStrip(activeJson);
-
+        const alertsJson = await res.json();
         const alerts = Array.isArray(alertsJson) ? alertsJson : [];
         const seenSet = getSeenSet();
         let latestNewMatch = null;
@@ -378,34 +265,14 @@
     }
 
     if (isPreview) {
-      renderActiveStrip([
-        {
-          code: '3310000',
-          areaName: '岡山市',
-          kinds: ['大雨警報', '洪水注意報'],
-          released: false
-        },
-        {
-          code: '3320200',
-          areaName: '倉敷市',
-          kinds: ['強風注意報'],
-          released: false
-        },
-        {
-          code: '3320800',
-          areaName: '総社市',
-          kinds: [],
-          released: true
-        }
-      ]);
       showNewsTelop({
         category: 'warning',
         title: '岡山市：大雨警報',
         cities: [{ code: '3310000', areaName: '岡山市', kinds: [{ name: '大雨警報' }, { name: '洪水注意報' }] }]
       });
     } else {
-      pollObsOverlay();
-      setInterval(pollObsOverlay, POLL_INTERVAL_MS);
+      pollObsAlerts();
+      setInterval(pollObsAlerts, POLL_INTERVAL_MS);
     }
   </script>
 </body>
