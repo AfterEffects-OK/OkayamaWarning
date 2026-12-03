@@ -3,548 +3,407 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>岡山県 気象・災害アラート</title>
-  <link rel="manifest" href="./manifest.json" />
+  <title>岡山県 災害オーバーレイ 設定（index.html）</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet" />
   <style>
-    * { box-sizing: border-box; }
+    * {
+      box-sizing: border-box;
+    }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Yu Gothic", sans-serif;
-      background: #111827;
-      color: #f9fafb;
       margin: 0;
-      padding: 16px;
+      padding: 20px;
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
       line-height: 1.5;
     }
-    h1 {
-      font-size: 20px;
-      margin: 0 0 14px 0;
-    }
-    h2 {
-      font-size: 16px;
-      margin: 0 0 10px 0;
-    }
-    .toolbar {
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
       display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-      align-items: center;
-      margin-bottom: 16px;
+      flex-direction: column;
+      gap: 16px;
     }
-    select, button {
-      padding: 8px 12px;
-      border-radius: 6px;
-      border: 1px solid #374151;
-      background: #1f2937;
-      color: #f9fafb;
-      font-size: 14px;
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
     }
-    button {
-      cursor: pointer;
-    }
-    button:hover {
-      background: #374151;
+    .sub {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: #94a3b8;
     }
     .card {
-      background: #1f2937;
-      border-left: 4px solid #f59e0b;
-      border-radius: 6px;
-      padding: 12px;
-      margin-bottom: 10px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
     }
-    .card.prefs-card {
-      border-left-color: #3b82f6;
-      margin-bottom: 18px;
-    }
-    .card.active-warning {
-      border-left-color: #ef4444;
-    }
-    .card.released-item {
-      border-left-color: #6b7280;
-      opacity: 0.75;
-    }
-    .meta {
-      font-size: 12px;
-      color: #9ca3af;
-      margin-bottom: 4px;
-    }
-    .title {
-      font-weight: bold;
+    .card-title {
       font-size: 15px;
-      margin-bottom: 6px;
+      font-weight: 700;
+      color: #f1f5f9;
+      border-bottom: 1px solid #334155;
+      padding-bottom: 6px;
     }
-    .summary {
-      font-size: 14px;
-      white-space: pre-wrap;
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
     }
-    .badge {
-      display: inline-block;
-      color: #ffffff;
-      padding: 2px 8px;
-      border-radius: 4px;
-      font-size: 12px;
-      margin-right: 6px;
-      margin-top: 4px;
-    }
-    .badge.warn {
-      background: #dc2626;
-    }
-    .badge.adv {
-      background: #d97706;
-    }
-    .badge.landslide {
-      background: #b91c1c;
-    }
-    .badge.eq {
-      background: #7c3aed;
-    }
-    .badge.released {
-      background: #4b5563;
-    }
-    .inline-check {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
       font-size: 13px;
+      color: #cbd5e1;
+    }
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #0f172a;
+      border: 1px solid #334155;
+    }
+    .toggle-label {
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .toggle-desc {
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      accent-color: #38bdf8;
       cursor: pointer;
     }
-    .section-block {
-      margin-bottom: 22px;
-    }
-    .status-note {
+    .url-box {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 6px;
+      border: 1px solid #475569;
+      background: #020617;
+      color: #7dd3fc;
       font-size: 12px;
-      color: #9ca3af;
-      margin-bottom: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      word-break: break-all;
+    }
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    button {
+      padding: 9px 14px;
+      border-radius: 6px;
+      border: none;
+      font-size: 13px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      background: #0284c7;
+      color: #ffffff;
+    }
+    button:hover {
+      background: #0369a1;
+    }
+    button.secondary {
+      background: #334155;
+      color: #f8fafc;
+    }
+    button.secondary:hover {
+      background: #475569;
+    }
+    .copied-msg {
+      font-size: 12px;
+      color: #4ade80;
+      min-height: 18px;
     }
   </style>
 </head>
 <body>
-  <h1>岡山県 気象・災害アラート</h1>
+  <div class="container">
+    <div>
+      <h1>OBS災害オーバーレイ 設定パネル</h1>
+      <p class="sub">設定を変更するとOBSブラウザソース用URLが自動生成されます。設定はブラウザに自動保存されます。</p>
+    </div>
 
-  <div class="toolbar">
-    <label>
-      対象市町村：
-      <select id="citySelect">
-        <option value="ALL">岡山県全域</option>
-        <option value="3310000">岡山市</option>
-        <option value="3320200">倉敷市</option>
-        <option value="3320300">津山市</option>
-        <option value="3320400">玉野市</option>
-        <option value="3320500">笠岡市</option>
-        <option value="3320700">井原市</option>
-        <option value="3320800">総社市</option>
-        <option value="3320900">高梁市</option>
-        <option value="3321000">新見市</option>
-        <option value="3321100">備前市</option>
-        <option value="3321200">瀬戸内市</option>
-        <option value="3321300">赤磐市</option>
-        <option value="3321400">真庭市</option>
-        <option value="3321500">美作市</option>
-        <option value="3321600">浅口市</option>
-        <option value="3330100">和気町</option>
-        <option value="3332100">早島町</option>
-        <option value="3334600">里庄町</option>
-        <option value="3336100">矢掛町</option>
-        <option value="3342300">新庄村</option>
-        <option value="3342500">鏡野町</option>
-        <option value="3344500">勝央町</option>
-        <option value="3344600">奈義町</option>
-        <option value="3346100">西粟倉村</option>
-        <option value="3358600">久米南町</option>
-        <option value="3358700">美咲町</option>
-        <option value="3360600">吉備中央町</option>
-      </select>
-    </label>
-    <button id="notifyBtn" type="button">通知を有効化</button>
-    <button id="refreshBtn" type="button">今すぐ更新</button>
+    <div class="card">
+      <div class="card-title">基本・表示フィルタ</div>
+      <div class="grid-2">
+        <label class="field">
+          <span>obs.html のベースURL（空欄なら同じフォルダの obs.html）</span>
+          <input id="obsBaseUrl" type="text" placeholder="./obs.html" />
+        </label>
+        <label class="field">
+          <span>対象市町村</span>
+          <select id="citySelect">
+            <option value="ALL">岡山県全域（ALL）</option>
+            <option value="3310000">岡山市</option>
+            <option value="3320200">倉敷市</option>
+            <option value="3320300">津山市</option>
+            <option value="3320400">玉野市</option>
+            <option value="3320500">笠岡市</option>
+            <option value="3320700">井原市</option>
+            <option value="3320800">総社市</option>
+            <option value="3320900">高梁市</option>
+            <option value="3321000">新見市</option>
+            <option value="3321100">備前市</option>
+            <option value="3321200">瀬戸内市</option>
+            <option value="3321300">赤磐市</option>
+            <option value="3321400">真庭市</option>
+            <option value="3321500">美作市</option>
+            <option value="3321600">浅口市</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>地震 最小震度しきい値</span>
+          <select id="minSeismicSelect">
+            <option value="1">震度1以上</option>
+            <option value="2">震度2以上</option>
+            <option value="3" selected>震度3以上</option>
+            <option value="4">震度4以上</option>
+            <option value="5">震度5弱以上</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>全体の縦位置</span>
+          <select id="positionSelect">
+            <option value="top" selected>上部（top）</option>
+            <option value="bottom">下部（bottom）</option>
+          </select>
+        </label>
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <div class="toggle-label">注意報の表示</div>
+          <div class="toggle-desc">OFFにすると市町村チップから「注意報」を非表示にします（警報・特別警報のみ表示）。</div>
+        </div>
+        <input id="showAdvisoryCheck" type="checkbox" checked />
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">チップのスタイル設定</div>
+      <div class="grid-2">
+        <label class="field">
+          <span>チップの大きさ倍率（デフォルト: 2）</span>
+          <input id="chipScaleInput" type="number" step="0.1" min="0.5" max="4" value="2" />
+        </label>
+        <label class="field">
+          <span>チップの縦オフセット px（下へ移動: 25）</span>
+          <input id="chipOffsetYInput" type="number" step="1" min="-500" max="1000" value="25" />
+        </label>
+        <label class="field">
+          <span>チップ切替間隔（秒）</span>
+          <input id="rotateSecInput" type="number" step="1" min="2" max="60" value="5" />
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">速報テロップのスタイル設定</div>
+      <div class="grid-2">
+        <label class="field">
+          <span>テロップ フォントサイズ px（デフォルト: 32）</span>
+          <input id="telopSizeInput" type="number" step="1" min="14" max="96" value="32" />
+        </label>
+        <label class="field">
+          <span>テロップ上部余白の行数（デフォルト: 3）</span>
+          <input id="telopTopLinesInput" type="number" step="0.5" min="0" max="12" value="3" />
+        </label>
+        <label class="field">
+          <span>テロップ表示時間（秒）</span>
+          <input id="durationInput" type="number" step="1" min="3" max="120" value="12" />
+        </label>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">生成された OBS ブラウザソース URL</div>
+      <div id="generatedUrlBox" class="url-box"></div>
+      <div id="previewUrlBox" class="url-box"></div>
+      <div class="btn-row">
+        <button id="copyObsUrlBtn" type="button">OBS用URLをコピー</button>
+        <button id="copyPreviewUrlBtn" type="button" class="secondary">プレビュー用URLをコピー</button>
+        <button id="resetBtn" type="button" class="secondary">初期値に戻す</button>
+      </div>
+      <div id="copiedMsg" class="copied-msg"></div>
+    </div>
   </div>
 
-  <div id="syncStatus" class="status-note">未取得</div>
-
-  <section class="card prefs-card">
-    <div class="title">通知フィルタ設定</div>
-    <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:10px;">
-      <label class="inline-check">
-        <input type="checkbox" id="optCatWarning" /> 警報・注意報
-      </label>
-      <label class="inline-check">
-        <input type="checkbox" id="optCatLandslide" /> 土砂災害警戒情報
-      </label>
-      <label class="inline-check">
-        <input type="checkbox" id="optCatEarthquake" /> 震度情報
-      </label>
-    </div>
-    <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:center;">
-      <label>
-        震度通知しきい値：
-        <select id="optMinSeismic">
-          <option value="1">震度1 以上（すべて）</option>
-          <option value="2">震度2 以上</option>
-          <option value="3">震度3 以上</option>
-          <option value="4">震度4 以上</option>
-          <option value="5">震度5弱 以上</option>
-          <option value="6">震度5強 以上</option>
-          <option value="7">震度6弱 以上</option>
-        </select>
-      </label>
-      <label class="inline-check">
-        <input type="checkbox" id="optFilterHistoryByPrefs" />
-        履歴一覧にも通知フィルタを適用
-      </label>
-    </div>
-  </section>
-
-  <section class="section-block">
-    <h2>現在の警報・注意報（発表中）</h2>
-    <div style="margin-bottom:10px;">
-      <label class="inline-check">
-        <input type="checkbox" id="showReleasedToggle" />
-        解除フラグON（解除済み）の項目も表示する
-      </label>
-    </div>
-    <div id="activeCityBoard">読み込み中...</div>
-  </section>
-
-  <section class="section-block">
-    <h2>新規発表・変化の通知履歴</h2>
-    <div id="alertList">読み込み中...</div>
-  </section>
-
   <script>
-    // デプロイしたGAS WebアプリのURLに書き換えてください
-    const GAS_ENDPOINT_URL = 'https://script.google.com/macros/s/AKfycbz2M1tHZ5jn5kKyPnAD0f_txOE-M_dDRzXLXRELv-hO6HVd0eZuOg24M8NGJpMuSG3T/exec';
+    const STORAGE_KEY = 'okayama_obs_config_v1';
 
-    const CITY_KEY = 'okayama_selected_city_v1';
-    const NOTIFIED_KEY = 'okayama_notified_ids_v1';
-    const PREFS_KEY = 'okayama_alert_prefs_v1';
-    const POLL_INTERVAL_MS = 60 * 1000;
-
-    const DEFAULT_PREFS = {
-      categories: {
-        warning: true,
-        landslide: true,
-        earthquake: true
-      },
-      minSeismicScore: 3,
-      filterHistoryByPrefs: false
+    const els = {
+      obsBaseUrl: document.getElementById('obsBaseUrl'),
+      citySelect: document.getElementById('citySelect'),
+      minSeismicSelect: document.getElementById('minSeismicSelect'),
+      positionSelect: document.getElementById('positionSelect'),
+      showAdvisoryCheck: document.getElementById('showAdvisoryCheck'),
+      chipScaleInput: document.getElementById('chipScaleInput'),
+      chipOffsetYInput: document.getElementById('chipOffsetYInput'),
+      rotateSecInput: document.getElementById('rotateSecInput'),
+      telopSizeInput: document.getElementById('telopSizeInput'),
+      telopTopLinesInput: document.getElementById('telopTopLinesInput'),
+      durationInput: document.getElementById('durationInput'),
+      generatedUrlBox: document.getElementById('generatedUrlBox'),
+      previewUrlBox: document.getElementById('previewUrlBox'),
+      copyObsUrlBtn: document.getElementById('copyObsUrlBtn'),
+      copyPreviewUrlBtn: document.getElementById('copyPreviewUrlBtn'),
+      resetBtn: document.getElementById('resetBtn'),
+      copiedMsg: document.getElementById('copiedMsg')
     };
 
-    const citySelect = document.getElementById('citySelect');
-    const notifyBtn = document.getElementById('notifyBtn');
-    const refreshBtn = document.getElementById('refreshBtn');
-    const syncStatusEl = document.getElementById('syncStatus');
+    const DEFAULTS = {
+      obsBaseUrl: '',
+      city: 'ALL',
+      minSeismic: '3',
+      position: 'top',
+      showAdvisory: true,
+      chipScale: '2',
+      chipOffsetY: '25',
+      rotateSec: '5',
+      telopSize: '32',
+      telopTopLines: '3',
+      duration: '12'
+    };
 
-    const optCatWarning = document.getElementById('optCatWarning');
-    const optCatLandslide = document.getElementById('optCatLandslide');
-    const optCatEarthquake = document.getElementById('optCatEarthquake');
-    const optMinSeismic = document.getElementById('optMinSeismic');
-    const optFilterHistoryByPrefs = document.getElementById('optFilterHistoryByPrefs');
-
-    const showReleasedToggle = document.getElementById('showReleasedToggle');
-    const activeCityBoardEl = document.getElementById('activeCityBoard');
-    const alertListEl = document.getElementById('alertList');
-
-    let activeCitiesData = [];
-    let historyAlertsData = [];
-    let swRegistration = null;
-    let alertPrefs = loadPrefs();
-
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js').then(reg => {
-        swRegistration = reg;
-      }).catch(err => {
-        console.error('Service Worker registration failed:', err);
-      });
-    }
-
-    function loadPrefs() {
-      try {
-        const raw = localStorage.getItem(PREFS_KEY);
-        if (!raw) {
-          return {
-            categories: Object.assign({}, DEFAULT_PREFS.categories),
-            minSeismicScore: DEFAULT_PREFS.minSeismicScore,
-            filterHistoryByPrefs: DEFAULT_PREFS.filterHistoryByPrefs
-          };
-        }
-        const parsed = JSON.parse(raw);
-        return {
-          categories: {
-            warning: parsed.categories ? parsed.categories.warning !== false : true,
-            landslide: parsed.categories ? parsed.categories.landslide !== false : true,
-            earthquake: parsed.categories ? parsed.categories.earthquake !== false : true
-          },
-          minSeismicScore: Number(parsed.minSeismicScore) || 3,
-          filterHistoryByPrefs: Boolean(parsed.filterHistoryByPrefs)
-        };
-      } catch (e) {
-        return {
-          categories: Object.assign({}, DEFAULT_PREFS.categories),
-          minSeismicScore: DEFAULT_PREFS.minSeismicScore,
-          filterHistoryByPrefs: DEFAULT_PREFS.filterHistoryByPrefs
-        };
+    function getDefaultObsUrl() {
+      const custom = els.obsBaseUrl.value.trim();
+      if (custom) return custom;
+      const loc = window.location;
+      if (loc.protocol === 'http:' || loc.protocol === 'https:') {
+        const dir = loc.pathname.endsWith('/')
+          ? loc.pathname
+          : loc.pathname.substring(0, loc.pathname.lastIndexOf('/') + 1);
+        return `${loc.origin}${dir}obs.html`;
       }
+      return './obs.html';
     }
 
-    function syncPrefsToUi() {
-      optCatWarning.checked = alertPrefs.categories.warning;
-      optCatLandslide.checked = alertPrefs.categories.landslide;
-      optCatEarthquake.checked = alertPrefs.categories.earthquake;
-      optMinSeismic.value = String(alertPrefs.minSeismicScore);
-      optFilterHistoryByPrefs.checked = alertPrefs.filterHistoryByPrefs;
-      optMinSeismic.disabled = !alertPrefs.categories.earthquake;
-    }
-
-    function savePrefsFromUi() {
-      alertPrefs = {
-        categories: {
-          warning: optCatWarning.checked,
-          landslide: optCatLandslide.checked,
-          earthquake: optCatEarthquake.checked
-        },
-        minSeismicScore: Number(optMinSeismic.value) || 1,
-        filterHistoryByPrefs: optFilterHistoryByPrefs.checked
+    function readConfig() {
+      return {
+        obsBaseUrl: els.obsBaseUrl.value.trim(),
+        city: els.citySelect.value,
+        minSeismic: els.minSeismicSelect.value,
+        position: els.positionSelect.value,
+        showAdvisory: els.showAdvisoryCheck.checked,
+        chipScale: els.chipScaleInput.value || '2',
+        chipOffsetY: els.chipOffsetYInput.value || '25',
+        rotateSec: els.rotateSecInput.value || '5',
+        telopSize: els.telopSizeInput.value || '32',
+        telopTopLines: els.telopTopLinesInput.value || '3',
+        duration: els.durationInput.value || '12'
       };
-      localStorage.setItem(PREFS_KEY, JSON.stringify(alertPrefs));
-      optMinSeismic.disabled = !alertPrefs.categories.earthquake;
-      renderActiveCityBoard();
-      renderAlerts();
     }
 
-    citySelect.value = localStorage.getItem(CITY_KEY) || 'ALL';
-    citySelect.addEventListener('change', () => {
-      localStorage.setItem(CITY_KEY, citySelect.value);
-      renderActiveCityBoard();
-      renderAlerts();
-    });
+    function applyConfig(cfg) {
+      const merged = { ...DEFAULTS, ...cfg };
+      els.obsBaseUrl.value = merged.obsBaseUrl;
+      els.citySelect.value = merged.city;
+      els.minSeismicSelect.value = merged.minSeismic;
+      els.positionSelect.value = merged.position;
+      els.showAdvisoryCheck.checked = Boolean(merged.showAdvisory);
+      els.chipScaleInput.value = merged.chipScale;
+      els.chipOffsetYInput.value = merged.chipOffsetY;
+      els.rotateSecInput.value = merged.rotateSec;
+      els.telopSizeInput.value = merged.telopSize;
+      els.telopTopLinesInput.value = merged.telopTopLines;
+      els.durationInput.value = merged.duration;
+    }
 
-    [optCatWarning, optCatLandslide, optCatEarthquake, optMinSeismic, optFilterHistoryByPrefs]
-      .forEach(el => el.addEventListener('change', savePrefsFromUi));
+    function buildObsUrl(extraParams = {}) {
+      const cfg = readConfig();
+      const base = getDefaultObsUrl();
+      const search = new URLSearchParams({
+        city: cfg.city,
+        minSeismic: cfg.minSeismic,
+        position: cfg.position,
+        showAdvisory: cfg.showAdvisory ? '1' : '0',
+        chipScale: cfg.chipScale,
+        chipOffsetY: cfg.chipOffsetY,
+        rotateSec: cfg.rotateSec,
+        telopSize: cfg.telopSize,
+        telopTopLines: cfg.telopTopLines,
+        duration: cfg.duration,
+        ...extraParams
+      });
+      return `${base}?${search.toString()}`;
+    }
 
-    showReleasedToggle.addEventListener('change', () => {
-      renderActiveCityBoard();
-    });
-
-    notifyBtn.addEventListener('click', async () => {
-      if (!('Notification' in window)) {
-        alert('このブラウザは通知に対応していません。');
-        return;
-      }
-      const permission = await Notification.requestPermission();
-      if (permission === 'granted') {
-        alert('通知が有効になりました。');
-      } else {
-        alert('通知が許可されませんでした。ブラウザや端末の通知設定をご確認ください。');
-      }
-    });
-
-    refreshBtn.addEventListener('click', () => {
-      fetchAllData();
-    });
-
-    function getNotifiedSet() {
+    function refreshUrls() {
+      const cfg = readConfig();
       try {
-        const raw = localStorage.getItem(NOTIFIED_KEY);
-        const arr = raw ? JSON.parse(raw) : [];
-        return new Set(Array.isArray(arr) ? arr : []);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(cfg));
       } catch (e) {
-        return new Set();
+        // 保存不可時は無視
       }
+      els.generatedUrlBox.textContent = buildObsUrl();
+      els.previewUrlBox.textContent = buildObsUrl({ preview: '1' });
     }
 
-    function saveNotifiedSet(set) {
-      const trimmed = Array.from(set).slice(-300);
-      localStorage.setItem(NOTIFIED_KEY, JSON.stringify(trimmed));
-    }
-
-    function matchesCity(item, selectedCity) {
-      if (!selectedCity || selectedCity === 'ALL') return true;
-      if (!Array.isArray(item.cities) || item.cities.length === 0) return true;
-      return item.cities.some(c => c.code === selectedCity || c.code === '3300000');
-    }
-
-    function matchesNotificationPrefs(item, prefs, selectedCity) {
-      const cat = item.category || 'warning';
-      if (prefs.categories[cat] === false) return false;
-
-      if (cat === 'earthquake') {
-        const score = Number(item.maxSeismicScore) || 0;
-        if (score < Number(prefs.minSeismicScore || 1)) {
-          return false;
-        }
-      }
-
-      return matchesCity(item, selectedCity);
-    }
-
-    function triggerBrowserNotification(item) {
-      if (!('Notification' in window) || Notification.permission !== 'granted') return;
-
-      const payload = {
-        title: item.title || '岡山県 気象・災害情報',
-        body: item.summary || item.updated || '新しい情報が発表されました',
-        tag: item.id || undefined,
-        category: item.category || 'warning',
-        maxSeismicScore: Number(item.maxSeismicScore) || 0,
-        url: './'
-      };
-
-      if (swRegistration && swRegistration.active) {
-        swRegistration.active.postMessage({
-          type: 'SHOW_ALERT',
-          payload: payload
-        });
-      } else {
-        new Notification(payload.title, {
-          body: payload.body,
-          tag: payload.tag
-        });
-      }
-    }
-
-    function renderActiveCityBoard() {
-      const selectedCity = citySelect.value;
-      const includeReleased = showReleasedToggle.checked;
-
-      const filtered = activeCitiesData.filter(city => {
-        const cityMatch = !selectedCity || selectedCity === 'ALL' || city.code === selectedCity;
-        if (!cityMatch) return false;
-
-        const isReleased = Boolean(city.released) || !Array.isArray(city.kinds) || city.kinds.length === 0;
-        if (isReleased && !includeReleased) {
-          return false;
-        }
-        return true;
-      });
-
-      if (filtered.length === 0) {
-        activeCityBoardEl.innerHTML = '<div class="card"><div class="summary">現在発表中の警報・注意報はありません。</div></div>';
-        return;
-      }
-
-      activeCityBoardEl.innerHTML = filtered.map(city => {
-        const isReleased = Boolean(city.released) || !Array.isArray(city.kinds) || city.kinds.length === 0;
-        const cardClass = isReleased ? 'card released-item' : 'card active-warning';
-
-        let badgesHtml = '';
-        if (isReleased) {
-          const relNames = Array.isArray(city.releasedKinds) && city.releasedKinds.length > 0
-            ? '（' + city.releasedKinds.map(escapeHtml).join('・') + '）'
-            : '';
-          badgesHtml = `<span class="badge released">解除フラグON${relNames}</span>`;
-        } else {
-          badgesHtml = city.kinds.map(kindName => {
-            const isWarning = kindName.includes('警報') && !kindName.includes('注意報');
-            const badgeClass = isWarning ? 'badge warn' : 'badge adv';
-            return `<span class="${badgeClass}">${escapeHtml(kindName)}</span>`;
-          }).join('');
-        }
-
-        return `
-          <div class="${cardClass}">
-            <div class="meta">${escapeHtml(city.areaName || '')}（${escapeHtml(city.code || '')}）/ ${escapeHtml(city.updated || '')}</div>
-            <div>${badgesHtml}</div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function getCategoryLabel(category) {
-      if (category === 'earthquake') return '震度情報';
-      if (category === 'landslide') return '土砂災害警戒情報';
-      return '警報・注意報';
-    }
-
-    function renderAlerts() {
-      const selectedCity = citySelect.value;
-
-      const filtered = historyAlertsData.filter(item => {
-        if (alertPrefs.filterHistoryByPrefs) {
-          return matchesNotificationPrefs(item, alertPrefs, selectedCity);
-        }
-        return matchesCity(item, selectedCity);
-      });
-
-      if (filtered.length === 0) {
-        alertListEl.innerHTML = '<div class="card"><div class="summary">該当する通知履歴はありません。</div></div>';
-        return;
-      }
-
-      alertListEl.innerHTML = filtered.map(item => {
-        const cat = item.category || 'warning';
-        const catLabel = getCategoryLabel(cat);
-        const seismicInfo = (cat === 'earthquake' && item.maxSeismicLabel)
-          ? ` [最大震度${escapeHtml(item.maxSeismicLabel)}]`
-          : '';
-        const badgeClass = cat === 'earthquake' ? 'badge eq' : (cat === 'landslide' ? 'badge landslide' : 'badge warn');
-
-        return `
-          <div class="card">
-            <div class="meta">
-              <span class="${badgeClass}">${escapeHtml(catLabel)}${seismicInfo}</span>
-              ${escapeHtml(item.updated || '')}
-            </div>
-            <div class="title">${escapeHtml(item.title || '')}</div>
-            <div class="summary">${escapeHtml(item.summary || '')}</div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    async function fetchAllData() {
-      if (!GAS_ENDPOINT_URL || GAS_ENDPOINT_URL === 'YOUR_GAS_WEB_APP_URL') {
-        syncStatusEl.textContent = 'GAS_ENDPOINT_URL を設定してください。';
-        activeCityBoardEl.innerHTML = '';
-        alertListEl.innerHTML = '';
-        return;
-      }
-
+    async function copyText(text, label) {
       try {
-        const [activeRes, alertsRes] = await Promise.all([
-          fetch(`${GAS_ENDPOINT_URL}?mode=active`, { cache: 'no-store' }),
-          fetch(`${GAS_ENDPOINT_URL}?mode=alerts`, { cache: 'no-store' })
-        ]);
-
-        if (!activeRes.ok || !alertsRes.ok) {
-          throw new Error(`HTTPエラー (${activeRes.status} / ${alertsRes.status})`);
-        }
-
-        const activeJson = await activeRes.json();
-        const alertsJson = await alertsRes.json();
-
-        activeCitiesData = Array.isArray(activeJson) ? activeJson : [];
-        historyAlertsData = Array.isArray(alertsJson) ? alertsJson : [];
-
-        const selectedCity = citySelect.value;
-        const notifiedSet = getNotifiedSet();
-
-        for (const item of historyAlertsData) {
-          if (!item.id || notifiedSet.has(item.id)) continue;
-          if (matchesNotificationPrefs(item, alertPrefs, selectedCity)) {
-            triggerBrowserNotification(item);
-          }
-          notifiedSet.add(item.id);
-        }
-        saveNotifiedSet(notifiedSet);
-
-        renderActiveCityBoard();
-        renderAlerts();
-        syncStatusEl.textContent = '最終更新: ' + new Date().toLocaleTimeString('ja-JP');
-      } catch (err) {
-        syncStatusEl.textContent = '更新エラー: ' + err.message;
+        await navigator.clipboard.writeText(text);
+        els.copiedMsg.textContent = `${label}をコピーしました。`;
+      } catch (e) {
+        els.copiedMsg.textContent = 'コピーに失敗しました。URL枠から手動でコピーしてください。';
       }
     }
 
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
+    Object.values(els).forEach(el => {
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT')) {
+        el.addEventListener('input', refreshUrls);
+        el.addEventListener('change', refreshUrls);
+      }
+    });
 
-    syncPrefsToUi();
-    fetchAllData();
-    setInterval(fetchAllData, POLL_INTERVAL_MS);
+    els.copyObsUrlBtn.addEventListener('click', () => {
+      copyText(buildObsUrl(), 'OBS用URL');
+    });
+
+    els.copyPreviewUrlBtn.addEventListener('click', () => {
+      copyText(buildObsUrl({ preview: '1' }), 'プレビュー用URL');
+    });
+
+    els.resetBtn.addEventListener('click', () => {
+      applyConfig(DEFAULTS);
+      refreshUrls();
+      els.copiedMsg.textContent = '初期値に戻しました。';
+    });
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      applyConfig(saved);
+    } catch (e) {
+      applyConfig(DEFAULTS);
+    }
+    refreshUrls();
   </script>
 </body>
 </html>
