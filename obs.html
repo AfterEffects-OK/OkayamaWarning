@@ -34,57 +34,42 @@
       justify-content: flex-end;
     }
 
-    /* テレビニュース速報テロップ風バー */
+    /* 背景なし・タグなしのニュース速報テキスト */
     .telop-bar {
       display: none;
-      align-items: center;
-      gap: 12px;
       width: fit-content;
       max-width: 100%;
-      padding: 8px 18px 8px 12px;
-      background: rgba(15, 23, 42, 0.92);
-      border-left: 6px solid #ef4444;
-      border-radius: 4px;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+      padding: 4px 2px;
+      background: transparent;
+      border: none;
+      box-shadow: none;
       animation: telopSlideIn 0.22s ease-out;
     }
     .telop-bar.show {
-      display: flex;
-    }
-    .telop-bar.cat-landslide {
-      border-left-color: #dc2626;
-      background: rgba(69, 10, 10, 0.93);
-    }
-    .telop-bar.cat-earthquake {
-      border-left-color: #8b5cf6;
-      background: rgba(30, 27, 75, 0.93);
-    }
-    .telop-badge {
-      flex-shrink: 0;
-      background: #dc2626;
-      color: #ffffff;
-      font-size: 14px;
-      font-weight: bold;
-      letter-spacing: 0.05em;
-      padding: 3px 10px;
-      border-radius: 3px;
-      text-shadow: none;
-    }
-    .telop-bar.cat-earthquake .telop-badge {
-      background: #7c3aed;
+      display: block;
     }
     .telop-text {
       font-family: "Kaisei Decol", sans-serif;
-      font-size: 22px;
+      font-size: 24px;
       font-weight: 700;
-      letter-spacing: 0.03em;
+      letter-spacing: 0.04em;
       color: #ffffff;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
       text-shadow:
-        0 2px 4px rgba(0, 0, 0, 0.95),
-        0 0 2px rgba(0, 0, 0, 0.95);
+        0 0 6px rgba(0, 0, 0, 0.98),
+        0 2px 6px rgba(0, 0, 0, 0.98),
+        2px 0 0 rgba(0, 0, 0, 0.9),
+        -2px 0 0 rgba(0, 0, 0, 0.9),
+        0 2px 0 rgba(0, 0, 0, 0.9),
+        0 -2px 0 rgba(0, 0, 0, 0.9);
+    }
+    .telop-bar.cat-landslide .telop-text {
+      color: #fecaca;
+    }
+    .telop-bar.cat-earthquake .telop-text {
+      color: #ede9fe;
     }
 
     /* 現在発表中の警報・注意報（解除済みは非表示・1つずつ切替表示） */
@@ -151,8 +136,7 @@
 <body>
   <div id="overlayRoot" class="overlay-root">
     <div id="telopBar" class="telop-bar">
-      <span id="telopBadge" class="telop-badge">速報</span>
-      <span id="telopText" class="telop-text"></span>
+      <div id="telopText" class="telop-text"></div>
     </div>
 
     <div id="activeStripWrap" class="active-strip-wrap"></div>
@@ -182,7 +166,6 @@
 
     const overlayRootEl = document.getElementById('overlayRoot');
     const telopBarEl = document.getElementById('telopBar');
-    const telopBadgeEl = document.getElementById('telopBadge');
     const telopTextEl = document.getElementById('telopText');
     const activeStripWrapEl = document.getElementById('activeStripWrap');
 
@@ -234,60 +217,54 @@
       return matchesCity(item);
     }
 
-    function getTelopBadgeLabel(cat, title) {
-      if (cat === 'earthquake') return '震度速報';
-      if (cat === 'landslide') return '土砂災害';
-      if (title && title.includes('特別警報')) return '特別警報';
-      return '気象警報';
-    }
-
-    function buildCompactTelopText(item) {
+    /**
+     * 「岡山市に 大雨警報 洪水注意報 が発表されました」形式の文面を生成
+     */
+    function buildNewsSentence(item) {
       const cat = item.category || 'warning';
 
       if (cat === 'earthquake') {
-        const maxLabel = item.maxSeismicLabel
-          ? `岡山県 最大震度${item.maxSeismicLabel}`
-          : (item.title || '岡山県 震度情報');
+        const maxPart = item.maxSeismicLabel ? `最大震度${item.maxSeismicLabel}` : '震度情報';
         if (Array.isArray(item.cities) && item.cities.length > 0) {
           const filteredCities = targetCity !== 'ALL'
             ? item.cities.filter(c => c.code === targetCity)
             : item.cities;
-          const targetList = filteredCities.length > 0 ? filteredCities : item.cities;
-          const cityPart = targetList
+          const list = filteredCities.length > 0 ? filteredCities : item.cities;
+          const cityDetails = list
             .slice(0, 4)
             .map(c => {
               const k = Array.isArray(c.kinds) && c.kinds[0] ? c.kinds[0].name : '';
-              return k ? `${c.areaName}(${k})` : c.areaName;
+              return k ? `${c.areaName}:${k}` : c.areaName;
             })
-            .join('・');
-          return cityPart ? `${maxLabel} ／ ${cityPart}` : maxLabel;
+            .join(' ');
+          return cityDetails
+            ? `岡山県で ${maxPart} が観測されました（${cityDetails}）`
+            : `岡山県で ${maxPart} が観測されました`;
         }
-        return maxLabel;
+        return `岡山県で ${maxPart} が観測されました`;
       }
 
       if (Array.isArray(item.cities) && item.cities.length > 0) {
         const filteredCities = targetCity !== 'ALL'
           ? item.cities.filter(c => c.code === targetCity)
           : item.cities;
-        const targetList = filteredCities.length > 0 ? filteredCities : item.cities;
-        return targetList
-          .slice(0, 4)
-          .map(c => {
-            const kindsStr = Array.isArray(c.kinds) ? c.kinds.map(k => k.name).join('・') : '';
-            return kindsStr ? `${c.areaName}：${kindsStr}` : c.areaName;
-          })
-          .join(' ／ ');
+        const list = filteredCities.length > 0 ? filteredCities : item.cities;
+
+        const sentences = list.slice(0, 3).map(c => {
+          const kindsSpaceSeparated = Array.isArray(c.kinds) && c.kinds.length > 0
+            ? c.kinds.map(k => k.name).join(' ')
+            : (item.title || '気象・災害情報');
+          return `${c.areaName}に ${kindsSpaceSeparated} が発表されました`;
+        });
+
+        return sentences.join(' ');
       }
 
-      return item.title || '岡山県 気象・災害情報';
+      return item.title ? `${item.title} が発表されました` : '気象・災害情報が発表されました';
     }
 
     function syncChipVisibility() {
-      if (hideActiveStrip) {
-        activeStripWrapEl.classList.add('hidden-by-telop');
-        return;
-      }
-      if (isTelopActive) {
+      if (hideActiveStrip || isTelopActive) {
         activeStripWrapEl.classList.add('hidden-by-telop');
       } else {
         activeStripWrapEl.classList.remove('hidden-by-telop');
@@ -296,15 +273,13 @@
 
     function showNewsTelop(item) {
       const cat = item.category || 'warning';
-      const badgeLabel = getTelopBadgeLabel(cat, item.title || '');
-      const compactText = buildCompactTelopText(item);
+      const sentence = buildNewsSentence(item);
 
       isTelopActive = true;
       syncChipVisibility();
 
       telopBarEl.className = 'telop-bar show cat-' + cat;
-      telopBadgeEl.textContent = badgeLabel;
-      telopTextEl.textContent = compactText;
+      telopTextEl.textContent = sentence;
 
       if (telopTimer) clearTimeout(telopTimer);
       telopTimer = setTimeout(() => {
