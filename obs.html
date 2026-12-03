@@ -176,59 +176,15 @@
 
   <script>
     const GAS_ENDPOINT_URL = 'https://script.google.com/macros/s/AKfycbz2M1tHZ5jn5kKyPnAD0f_txOE-M_dDRzXLXRELv-hO6HVd0eZuOg24M8NGJpMuSG3T/exec';
-
+    const CONFIG_STORAGE_KEY = 'okayama_obs_live_config_v1';
     const POLL_INTERVAL_MS = 60 * 1000;
+    const CONFIG_WATCH_MS = 2000;
     const SEEN_OBS_KEY = 'okayama_obs_seen_ids_v1';
 
     const params = new URLSearchParams(window.location.search);
-    const targetCity = params.get('city') || 'ALL';
-    const minSeismic = Number(params.get('minSeismic') || '3');
-    const position = params.get('position') || 'top';
-    const telopDurationSec = Number(params.get('duration') || '12');
-    const rotateSec = Math.max(2, Number(params.get('rotateSec') || '5'));
     const hideActiveStrip = params.get('hideActive') === '1';
-    const showAdvisory = params.get('showAdvisory') !== '0';
-    const chipScale = Math.max(0.5, Number(params.get('chipScale') || '2'));
-    const chipOffsetY = Number(params.get('chipOffsetY') || '25');
-    const telopSize = Math.max(12, Number(params.get('telopSize') || '32'));
-    const telopTopLines = Math.max(0, Number(params.get('telopTopLines') || '3'));
     const isPreview = params.get('preview') === '1';
     const isDebug = params.get('debug') === '1';
-
-    function normalizeHex(raw, fallback) {
-      const cleaned = String(raw || '').replace(/[^0-9a-fA-F]/g, '');
-      return (cleaned.length === 6 || cleaned.length === 3) ? `#${cleaned}` : fallback;
-    }
-
-    function hexToRgba(hex, alpha) {
-      const full = hex.replace('#', '');
-      const h = full.length === 3
-        ? full.split('').map(c => c + c).join('')
-        : full;
-      const r = parseInt(h.substring(0, 2), 16);
-      const g = parseInt(h.substring(2, 4), 16);
-      const b = parseInt(h.substring(4, 6), 16);
-      const a = Math.min(1, Math.max(0, Number(alpha)));
-      return `rgba(${r}, ${g}, ${b}, ${Number.isNaN(a) ? 0.84 : a})`;
-    }
-
-    const chipBgHex = normalizeHex(params.get('chipBg'), '#111827');
-    const chipAlpha = params.get('chipAlpha') ?? '0.84';
-    const chipTextHex = normalizeHex(params.get('chipText'), '#ffffff');
-    const chipBorderHex = normalizeHex(params.get('chipBorder'), '#ef4444');
-    const telopTextHex = normalizeHex(params.get('telopText'), '#ffffff');
-    const telopStrokeHex = normalizeHex(params.get('telopStroke'), '#000000');
-
-    const rootStyle = document.documentElement.style;
-    rootStyle.setProperty('--telop-size', `${telopSize}px`);
-    rootStyle.setProperty('--telop-top-lines', `${telopTopLines}`);
-    rootStyle.setProperty('--telop-text-color', telopTextHex);
-    rootStyle.setProperty('--telop-stroke-color', telopStrokeHex);
-    rootStyle.setProperty('--chip-scale', `${chipScale}`);
-    rootStyle.setProperty('--chip-offset-y', `${chipOffsetY}px`);
-    rootStyle.setProperty('--chip-bg-rgba', hexToRgba(chipBgHex, chipAlpha));
-    rootStyle.setProperty('--chip-text-color', chipTextHex);
-    rootStyle.setProperty('--chip-border-color', chipBorderHex);
 
     const allowedCategories = new Set(
       (params.get('cat') || 'warning,landslide,earthquake')
@@ -243,18 +199,125 @@
     const activeStripWrapEl = document.getElementById('activeStripWrap');
     const diagNoteEl = document.getElementById('diagNote');
 
-    if (position === 'bottom') {
-      overlayRootEl.classList.add('pos-bottom');
-    }
-    if (hideActiveStrip) {
-      activeStripWrapEl.style.display = 'none';
-    }
+    let runtimeConfig = {
+      city: 'ALL',
+      minSeismic: 3,
+      position: 'top',
+      duration: 12,
+      rotateSec: 5,
+      showAdvisory: true,
+      chipScale: 2,
+      chipOffsetY: 25,
+      chipAlpha: 0.84,
+      chipBg: '#111827',
+      chipText: '#ffffff',
+      chipBorder: '#ef4444',
+      telopSize: 32,
+      telopTopLines: 3,
+      telopText: '#ffffff',
+      telopStroke: '#000000',
+      updatedAt: 0
+    };
 
     let telopTimer = null;
     let rotateTimer = null;
     let rotatableCities = [];
+    let latestActiveJson = [];
     let currentChipIndex = 0;
     let isTelopActive = false;
+    let lastAppliedUpdatedAt = -1;
+
+    function normalizeHex(raw, fallback) {
+      if (!raw) return fallback;
+      const cleaned = String(raw).replace(/[^0-9a-fA-F]/g, '');
+      return (cleaned.length === 6 || cleaned.length === 3) ? `#${cleaned}` : fallback;
+    }
+
+    function hexToRgba(hex, alpha) {
+      const full = hex.replace('#', '');
+      const h = full.length === 3
+        ? full.split('').map(c => c + c).join('')
+        : full;
+      const r = parseInt(h.substring(0, 2), 16) || 17;
+      const g = parseInt(h.substring(2, 4), 16) || 24;
+      const b = parseInt(h.substring(4, 6), 16) || 39;
+      const a = Math.min(1, Math.max(0, Number(alpha)));
+      return `rgba(${r}, ${g}, ${b}, ${Number.isNaN(a) ? 0.84 : a})`;
+    }
+
+    function readEffectiveConfig() {
+      let stored = {};
+      try {
+        stored = JSON.parse(localStorage.getItem(CONFIG_STORAGE_KEY) || '{}') || {};
+      } catch (e) {
+        stored = {};
+      }
+
+      const city = params.has('city') ? params.get('city') : (stored.city || 'ALL');
+      const minSeismic = params.has('minSeismic') ? Number(params.get('minSeismic')) : Number(stored.minSeismic ?? 3);
+      const position = params.has('position') ? params.get('position') : (stored.position || 'top');
+      const duration = params.has('duration') ? Number(params.get('duration')) : Number(stored.duration ?? 12);
+      const rotateSec = Math.max(2, params.has('rotateSec') ? Number(params.get('rotateSec')) : Number(stored.rotateSec ?? 5));
+      const showAdvisory = params.has('showAdvisory')
+        ? params.get('showAdvisory') !== '0'
+        : (stored.showAdvisory !== false);
+      const chipScale = Math.max(0.5, params.has('chipScale') ? Number(params.get('chipScale')) : Number(stored.chipScale ?? 2));
+      const chipOffsetY = params.has('chipOffsetY') ? Number(params.get('chipOffsetY')) : Number(stored.chipOffsetY ?? 25);
+      const chipAlpha = params.has('chipAlpha') ? Number(params.get('chipAlpha')) : Number(stored.chipAlpha ?? 0.84);
+      const chipBg = params.has('chipBg') ? normalizeHex(params.get('chipBg'), '#111827') : normalizeHex(stored.chipBg, '#111827');
+      const chipText = params.has('chipText') ? normalizeHex(params.get('chipText'), '#ffffff') : normalizeHex(stored.chipText, '#ffffff');
+      const chipBorder = params.has('chipBorder') ? normalizeHex(params.get('chipBorder'), '#ef4444') : normalizeHex(stored.chipBorder, '#ef4444');
+      const telopSize = Math.max(12, params.has('telopSize') ? Number(params.get('telopSize')) : Number(stored.telopSize ?? 32));
+      const telopTopLines = Math.max(0, params.has('telopTopLines') ? Number(params.get('telopTopLines')) : Number(stored.telopTopLines ?? 3));
+      const telopText = params.has('telopText') ? normalizeHex(params.get('telopText'), '#ffffff') : normalizeHex(stored.telopText, '#ffffff');
+      const telopStroke = params.has('telopStroke') ? normalizeHex(params.get('telopStroke'), '#000000') : normalizeHex(stored.telopStroke, '#000000');
+
+      return {
+        city,
+        minSeismic: Number.isNaN(minSeismic) ? 3 : minSeismic,
+        position: position === 'bottom' ? 'bottom' : 'top',
+        duration: Number.isNaN(duration) ? 12 : duration,
+        rotateSec: Number.isNaN(rotateSec) ? 5 : rotateSec,
+        showAdvisory,
+        chipScale: Number.isNaN(chipScale) ? 2 : chipScale,
+        chipOffsetY: Number.isNaN(chipOffsetY) ? 25 : chipOffsetY,
+        chipAlpha: Number.isNaN(chipAlpha) ? 0.84 : chipAlpha,
+        chipBg,
+        chipText,
+        chipBorder,
+        telopSize: Number.isNaN(telopSize) ? 32 : telopSize,
+        telopTopLines: Number.isNaN(telopTopLines) ? 3 : telopTopLines,
+        telopText,
+        telopStroke,
+        updatedAt: Number(stored.updatedAt) || 0
+      };
+    }
+
+    function applyConfigToDom(force = false) {
+      const nextCfg = readEffectiveConfig();
+      if (!force && nextCfg.updatedAt === lastAppliedUpdatedAt) {
+        return false;
+      }
+      lastAppliedUpdatedAt = nextCfg.updatedAt;
+      runtimeConfig = nextCfg;
+
+      const rootStyle = document.documentElement.style;
+      rootStyle.setProperty('--telop-size', `${runtimeConfig.telopSize}px`);
+      rootStyle.setProperty('--telop-top-lines', `${runtimeConfig.telopTopLines}`);
+      rootStyle.setProperty('--telop-text-color', runtimeConfig.telopText);
+      rootStyle.setProperty('--telop-stroke-color', runtimeConfig.telopStroke);
+      rootStyle.setProperty('--chip-scale', `${runtimeConfig.chipScale}`);
+      rootStyle.setProperty('--chip-offset-y', `${runtimeConfig.chipOffsetY}px`);
+      rootStyle.setProperty('--chip-bg-rgba', hexToRgba(runtimeConfig.chipBg, runtimeConfig.chipAlpha));
+      rootStyle.setProperty('--chip-text-color', runtimeConfig.chipText);
+      rootStyle.setProperty('--chip-border-color', runtimeConfig.chipBorder);
+
+      overlayRootEl.classList.toggle('pos-bottom', runtimeConfig.position === 'bottom');
+      activeStripWrapEl.style.display = hideActiveStrip ? 'none' : '';
+
+      updateRotatableCities(latestActiveJson);
+      return true;
+    }
 
     function isAdvisoryKind(name) {
       return typeof name === 'string' && name.includes('注意報');
@@ -262,7 +325,7 @@
 
     function filterKindsByAdvisory(kinds) {
       if (!Array.isArray(kinds)) return [];
-      if (showAdvisory) return kinds;
+      if (runtimeConfig.showAdvisory) return kinds;
       return kinds.filter(k => !isAdvisoryKind(k));
     }
 
@@ -296,6 +359,7 @@
     }
 
     function matchesCity(itemOrCity) {
+      const targetCity = runtimeConfig.city;
       if (!targetCity || targetCity === 'ALL') return true;
       if (itemOrCity.code) {
         return itemOrCity.code === targetCity || itemOrCity.code === '3300000';
@@ -311,13 +375,14 @@
       if (!allowedCategories.has(cat)) return false;
       if (cat === 'earthquake') {
         const score = Number(item.maxSeismicScore) || 0;
-        if (score < minSeismic) return false;
+        if (score < runtimeConfig.minSeismic) return false;
       }
       return matchesCity(item);
     }
 
     function buildNewsSentence(item) {
       const cat = item.category || 'warning';
+      const targetCity = runtimeConfig.city;
 
       if (cat === 'earthquake') {
         const maxPart = item.maxSeismicLabel ? `最大震度${item.maxSeismicLabel}` : '震度情報';
@@ -370,13 +435,12 @@
     }
 
     function showNewsTelop(item) {
-      const cat = item.category || 'warning';
       const sentence = buildNewsSentence(item);
 
       isTelopActive = true;
       syncChipVisibility();
 
-      telopBarEl.className = 'telop-bar show cat-' + cat;
+      telopBarEl.className = 'telop-bar show';
       telopTextEl.textContent = sentence;
 
       if (telopTimer) clearTimeout(telopTimer);
@@ -385,7 +449,7 @@
         isTelopActive = false;
         syncChipVisibility();
         startChipRotation();
-      }, Math.max(3, telopDurationSec) * 1000);
+      }, Math.max(3, runtimeConfig.duration) * 1000);
     }
 
     function renderSingleCityChip(city) {
@@ -428,18 +492,19 @@
         rotateTimer = setInterval(() => {
           currentChipIndex = (currentChipIndex + 1) % rotatableCities.length;
           renderSingleCityChip(rotatableCities[currentChipIndex]);
-        }, rotateSec * 1000);
+        }, runtimeConfig.rotateSec * 1000);
       }
     }
 
     function updateRotatableCities(activeList) {
+      latestActiveJson = Array.isArray(activeList) ? activeList : [];
       if (hideActiveStrip) {
         stopChipRotation();
         activeStripWrapEl.innerHTML = '';
         return;
       }
 
-      rotatableCities = (Array.isArray(activeList) ? activeList : [])
+      rotatableCities = latestActiveJson
         .filter(city => {
           if (city.released) return false;
           return matchesCity(city);
@@ -507,6 +572,17 @@
         setDiag(`通信/パースエラー: ${err.message}`, true);
       }
     }
+
+    window.addEventListener('storage', event => {
+      if (event.key === CONFIG_STORAGE_KEY) {
+        applyConfigToDom(false);
+      }
+    });
+
+    applyConfigToDom(true);
+    setInterval(() => {
+      applyConfigToDom(false);
+    }, CONFIG_WATCH_MS);
 
     if (isPreview) {
       updateRotatableCities([
