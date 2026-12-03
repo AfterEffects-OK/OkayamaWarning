@@ -87,4 +87,38 @@ OBS Studio のブラウザソース向けに、岡山県の気象警報・注意
 
 ---
 
+---
 
+## データ取得方法の詳細
+
+`obs.html` は外部の気象・災害 API をブラウザから直接呼び出すのではなく、Google Apps Script（GAS）で公開した Web アプリエンドポイント（`GAS_ENDPOINT_URL`）から JSON データを取得して描画します。
+
+### 1. 通信エンドポイントと取得モード
+* **エンドポイント:** `GAS_ENDPOINT_URL`（`https://script.google.com/macros/s/.../exec`）
+* **キャッシュ制御:** `fetch(..., { cache: 'no-store' })` を使用し、古いレスポンスのキャッシュ利用を防止します。
+* **取得モード:**
+  * `?mode=active` — 現在発表中（および解除状態を含む）の市町村ごとの警報・注意報一覧を取得します。
+  * `?mode=alerts` — 速報テロップ判定用のアラート一覧（警報・注意報・土砂災害・地震情報など）を取得します。
+
+### 2. ポーリングとプレビューモードの動作
+* **通常モード:** 初期読み込み時に `pollObsOverlay()` を実行したのち、`POLL_INTERVAL_MS`（`60 * 1000` ms = 60 秒間隔）で `setInterval` による定期取得を行います。`?mode=active` と `?mode=alerts` は `Promise.all` で並列取得されます。
+* **プレビューモード（`?preview=1`）:** 外部通信は行わず、コード内のサンプルデータ（岡山市・倉敷市・総社市）で市町村チップと速報テロップを表示します。
+
+### 3. `mode=active` から市町村チップ描画までの流れ
+1. 取得した配列を `updateRotatableCities(activeList)` に渡します。
+2. `city.released === true` の項目を除外します。
+3. `matchesCity(city)` により、対象市町村（`runtimeConfig.city` が `'ALL'` 以外の場合は該当市町村コード、または `'3300000'` 岡山県域）に絞り込みます。
+4. `filterKindsByAdvisory(city.kinds)` により、`showAdvisory` が `false` の場合は「注意報」を含む種別名を除外します。
+5. 有効な `kinds` が 1 件以上残った市町村を `rotatableCities` とし、`startChipRotation()` で `rotateSec`（既定 5 秒）ごとに 1 件ずつ切り替えて表示します。速報テロップ表示中（`isTelopActive === true`）や `?hideActive=1` 指定時はチップ帯を一時非表示にします。
+
+### 4. `mode=alerts` から速報テロップ表示までの流れ
+1. **既読 ID 判定:** `okayama_obs_seen_ids_v1`（`localStorage` に直近 300 件保存）を参照し、`item.id` が未登録の要素のみを新着として扱います。処理した ID は即座に `okayama_obs_seen_ids_v1` へ保存されます。
+2. **フィルタ判定（`matchesAlertFilter(item)`）:**
+   * `category`（既定 `'warning'`）が URL パラメータ `?cat=`（既定 `warning,landslide,earthquake`）に含まれるかを確認します。
+   * `category === 'earthquake'` の場合は `Number(item.maxSeismicScore) || 0` が `runtimeConfig.minSeismic`（既定 `3`）以上であるかを確認します。
+   * `matchesCity(item)` で対象市町村に該当するかを確認します。
+3. **テロップ生成と表示（`showNewsTelop(item)`）:** 条件を満たした最初の未読アイテムから `buildNewsSentence(item)` で文面を生成し、`duration`（既定 12 秒）秒間表示したあと自動で閉じます。
+
+### 5. エラー表示とデバッグ出力
+* 通信失敗・HTTP エラー・JSON パースエラー時は `console.error` に記録するとともに、画面右下の `.diag-note` にエラーメッセージを表示します。
+* URL に `?debug=1` を付与すると、正常取得時も `OK active=... alerts=... (時刻)` の診断情報が右下に表示されます。
