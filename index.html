@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>岡山県 気象・災害アラート</title>
+  <link rel="manifest" href="./manifest.json" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Yu Gothic", sans-serif;
+      background: #111827;
+      color: #f9fafb;
+      margin: 0;
+      padding: 16px;
+      line-height: 1.5;
+    }
+    h1 {
+      font-size: 20px;
+      margin: 0 0 14px 0;
+    }
+    h2 {
+      font-size: 16px;
+      margin: 0 0 10px 0;
+    }
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    select, button {
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid #374151;
+      background: #1f2937;
+      color: #f9fafb;
+      font-size: 14px;
+    }
+    button {
+      cursor: pointer;
+    }
+    button:hover {
+      background: #374151;
+    }
+    .card {
+      background: #1f2937;
+      border-left: 4px solid #f59e0b;
+      border-radius: 6px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .card.prefs-card {
+      border-left-color: #3b82f6;
+      margin-bottom: 18px;
+    }
+    .card.active-warning {
+      border-left-color: #ef4444;
+    }
+    .card.released-item {
+      border-left-color: #6b7280;
+      opacity: 0.75;
+    }
+    .meta {
+      font-size: 12px;
+      color: #9ca3af;
+      margin-bottom: 4px;
+    }
+    .title {
+      font-weight: bold;
+      font-size: 15px;
+      margin-bottom: 6px;
+    }
+    .summary {
+      font-size: 14px;
+      white-space: pre-wrap;
+    }
+    .badge {
+      display: inline-block;
+      color: #ffffff;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      margin-right: 6px;
+      margin-top: 4px;
+    }
+    .badge.warn {
+      background: #dc2626;
+    }
+    .badge.adv {
+      background: #d97706;
+    }
+    .badge.landslide {
+      background: #b91c1c;
+    }
+    .badge.eq {
+      background: #7c3aed;
+    }
+    .badge.released {
+      background: #4b5563;
+    }
+    .inline-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .section-block {
+      margin-bottom: 22px;
+    }
+    .status-note {
+      font-size: 12px;
+      color: #9ca3af;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+  <h1>岡山県 気象・災害アラート</h1>
+
+  <div class="toolbar">
+    <label>
+      対象市町村：
+      <select id="citySelect">
+        <option value="ALL">岡山県全域</option>
+        <option value="3310000">岡山市</option>
+        <option value="3320200">倉敷市</option>
+        <option value="3320300">津山市</option>
+        <option value="3320400">玉野市</option>
+        <option value="3320500">笠岡市</option>
+        <option value="3320700">井原市</option>
+        <option value="3320800">総社市</option>
+        <option value="3320900">高梁市</option>
+        <option value="3321000">新見市</option>
+        <option value="3321100">備前市</option>
+        <option value="3321200">瀬戸内市</option>
+        <option value="3321300">赤磐市</option>
+        <option value="3321400">真庭市</option>
+        <option value="3321500">美作市</option>
+        <option value="3321600">浅口市</option>
+        <option value="3330100">和気町</option>
+        <option value="3332100">早島町</option>
+        <option value="3334600">里庄町</option>
+        <option value="3336100">矢掛町</option>
+        <option value="3342300">新庄村</option>
+        <option value="3342500">鏡野町</option>
+        <option value="3344500">勝央町</option>
+        <option value="3344600">奈義町</option>
+        <option value="3346100">西粟倉村</option>
+        <option value="3358600">久米南町</option>
+        <option value="3358700">美咲町</option>
+        <option value="3360600">吉備中央町</option>
+      </select>
+    </label>
+    <button id="notifyBtn" type="button">通知を有効化</button>
+    <button id="refreshBtn" type="button">今すぐ更新</button>
+  </div>
+
+  <div id="syncStatus" class="status-note">未取得</div>
+
+  <section class="card prefs-card">
+    <div class="title">通知フィルタ設定</div>
+    <div style="display:flex; gap:14px; flex-wrap:wrap; margin-bottom:10px;">
+      <label class="inline-check">
+        <input type="checkbox" id="optCatWarning" /> 警報・注意報
+      </label>
+      <label class="inline-check">
+        <input type="checkbox" id="optCatLandslide" /> 土砂災害警戒情報
+      </label>
+      <label class="inline-check">
+        <input type="checkbox" id="optCatEarthquake" /> 震度情報
+      </label>
+    </div>
+    <div style="display:flex; gap:14px; flex-wrap:wrap; align-items:center;">
+      <label>
+        震度通知しきい値：
+        <select id="optMinSeismic">
+          <option value="1">震度1 以上（すべて）</option>
+          <option value="2">震度2 以上</option>
+          <option value="3">震度3 以上</option>
+          <option value="4">震度4 以上</option>
+          <option value="5">震度5弱 以上</option>
+          <option value="6">震度5強 以上</option>
+          <option value="7">震度6弱 以上</option>
+        </select>
+      </label>
+      <label class="inline-check">
+        <input type="checkbox" id="optFilterHistoryByPrefs" />
+        履歴一覧にも通知フィルタを適用
+      </label>
+    </div>
+  </section>
+
+  <section class="section-block">
+    <h2>現在の警報・注意報（発表中）</h2>
+    <div style="margin-bottom:10px;">
+      <label class="inline-check">
+        <input type="checkbox" id="showReleasedToggle" />
+        解除フラグON（解除済み）の項目も表示する
+      </label>
+    </div>
+    <div id="activeCityBoard">読み込み中...</div>
+  </section>
+
+  <section class="section-block">
+    <h2>新規発表・変化の通知履歴</h2>
+    <div id="alertList">読み込み中...</div>
+  </section>
+
+  <script>
+    // デプロイしたGAS WebアプリのURLに書き換えてください
+    const GAS_ENDPOINT_URL = 'YOUR_GAS_WEB_APP_URL';
+
+    const CITY_KEY = 'okayama_selected_city_v1';
+    const NOTIFIED_KEY = 'okayama_notified_ids_v1';
+    const PREFS_KEY = 'okayama_alert_prefs_v1';
+    const POLL_INTERVAL_MS = 60 * 1000;
+
+    const DEFAULT_PREFS = {
+      categories: {
+        warning: true,
+        landslide: true,
+        earthquake: true
+      },
+      minSeismicScore: 3,
+      filterHistoryByPrefs: false
+    };
+
+    const citySelect = document.getElementById('citySelect');
+    const notifyBtn = document.getElementById('notifyBtn');
+    const refreshBtn = document.getElementById('refreshBtn');
+    const syncStatusEl = document.getElementById('syncStatus');
+
+    const optCatWarning = document.getElementById('optCatWarning');
+    const optCatLandslide = document.getElementById('optCatLandslide');
+    const optCatEarthquake = document.getElementById('optCatEarthquake');
+    const optMinSeismic = document.getElementById('optMinSeismic');
+    const optFilterHistoryByPrefs = document.getElementById('optFilterHistoryByPrefs');
+
+    const showReleasedToggle = document.getElementById('showReleasedToggle');
+    const activeCityBoardEl = document.getElementById('activeCityBoard');
+    const alertListEl = document.getElementById('alertList');
+
+    let activeCitiesData = [];
+    let historyAlertsData = [];
+    let swRegistration = null;
+    let alertPrefs = loadPrefs();
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').then(reg => {
+        swRegistration = reg;
+      }).catch(err => {
+        console.error('Service Worker registration failed:', err);
+      });
+    }
+
+    function loadPrefs() {
+      try {
+        const raw = localStorage.getItem(PREFS_KEY);
+        if (!raw) {
+          return {
+            categories: Object.assign({}, DEFAULT_PREFS.categories),
+            minSeismicScore: DEFAULT_PREFS.minSeismicScore,
+            filterHistoryByPrefs: DEFAULT_PREFS.filterHistoryByPrefs
+          };
+        }
+        const parsed = JSON.parse(raw);
+        return {
+          categories: {
+            warning: parsed.categories ? parsed.categories.warning !== false : true,
+            landslide: parsed.categories ? parsed.categories.landslide !== false : true,
+            earthquake: parsed.categories ? parsed.categories.earthquake !== false : true
+          },
+          minSeismicScore: Number(parsed.minSeismicScore) || 3,
+          filterHistoryByPrefs: Boolean(parsed.filterHistoryByPrefs)
+        };
+      } catch (e) {
+        return {
+          categories: Object.assign({}, DEFAULT_PREFS.categories),
+          minSeismicScore: DEFAULT_PREFS.minSeismicScore,
+          filterHistoryByPrefs: DEFAULT_PREFS.filterHistoryByPrefs
+        };
+      }
+    }
+
+    function syncPrefsToUi() {
+      optCatWarning.checked = alertPrefs.categories.warning;
+      optCatLandslide.checked = alertPrefs.categories.landslide;
+      optCatEarthquake.checked = alertPrefs.categories.earthquake;
+      optMinSeismic.value = String(alertPrefs.minSeismicScore);
+      optFilterHistoryByPrefs.checked = alertPrefs.filterHistoryByPrefs;
+      optMinSeismic.disabled = !alertPrefs.categories.earthquake;
+    }
+
+    function savePrefsFromUi() {
+      alertPrefs = {
+        categories: {
+          warning: optCatWarning.checked,
+          landslide: optCatLandslide.checked,
+          earthquake: optCatEarthquake.checked
+        },
+        minSeismicScore: Number(optMinSeismic.value) || 1,
+        filterHistoryByPrefs: optFilterHistoryByPrefs.checked
+      };
+      localStorage.setItem(PREFS_KEY, JSON.stringify(alertPrefs));
+      optMinSeismic.disabled = !alertPrefs.categories.earthquake;
+      renderActiveCityBoard();
+      renderAlerts();
+    }
+
+    citySelect.value = localStorage.getItem(CITY_KEY) || 'ALL';
+    citySelect.addEventListener('change', () => {
+      localStorage.setItem(CITY_KEY, citySelect.value);
+      renderActiveCityBoard();
+      renderAlerts();
+    });
+
+    [optCatWarning, optCatLandslide, optCatEarthquake, optMinSeismic, optFilterHistoryByPrefs]
+      .forEach(el => el.addEventListener('change', savePrefsFromUi));
+
+    showReleasedToggle.addEventListener('change', () => {
+      renderActiveCityBoard();
+    });
+
+    notifyBtn.addEventListener('click', async () => {
+      if (!('Notification' in window)) {
+        alert('このブラウザは通知に対応していません。');
+        return;
+      }
+      const permission = await Notification.requestPermission();
+      if (permission === 'granted') {
+        alert('通知が有効になりました。');
+      } else {
+        alert('通知が許可されませんでした。ブラウザや端末の通知設定をご確認ください。');
+      }
+    });
+
+    refreshBtn.addEventListener('click', () => {
+      fetchAllData();
+    });
+
+    function getNotifiedSet() {
+      try {
+        const raw = localStorage.getItem(NOTIFIED_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return new Set(Array.isArray(arr) ? arr : []);
+      } catch (e) {
+        return new Set();
+      }
+    }
+
+    function saveNotifiedSet(set) {
+      const trimmed = Array.from(set).slice(-300);
+      localStorage.setItem(NOTIFIED_KEY, JSON.stringify(trimmed));
+    }
+
+    function matchesCity(item, selectedCity) {
+      if (!selectedCity || selectedCity === 'ALL') return true;
+      if (!Array.isArray(item.cities) || item.cities.length === 0) return true;
+      return item.cities.some(c => c.code === selectedCity || c.code === '3300000');
+    }
+
+    function matchesNotificationPrefs(item, prefs, selectedCity) {
+      const cat = item.category || 'warning';
+      if (prefs.categories[cat] === false) return false;
+
+      if (cat === 'earthquake') {
+        const score = Number(item.maxSeismicScore) || 0;
+        if (score < Number(prefs.minSeismicScore || 1)) {
+          return false;
+        }
+      }
+
+      return matchesCity(item, selectedCity);
+    }
+
+    function triggerBrowserNotification(item) {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+
+      const payload = {
+        title: item.title || '岡山県 気象・災害情報',
+        body: item.summary || item.updated || '新しい情報が発表されました',
+        tag: item.id || undefined,
+        category: item.category || 'warning',
+        maxSeismicScore: Number(item.maxSeismicScore) || 0,
+        url: './'
+      };
+
+      if (swRegistration && swRegistration.active) {
+        swRegistration.active.postMessage({
+          type: 'SHOW_ALERT',
+          payload: payload
+        });
+      } else {
+        new Notification(payload.title, {
+          body: payload.body,
+          tag: payload.tag
+        });
+      }
+    }
+
+    function renderActiveCityBoard() {
+      const selectedCity = citySelect.value;
+      const includeReleased = showReleasedToggle.checked;
+
+      const filtered = activeCitiesData.filter(city => {
+        const cityMatch = !selectedCity || selectedCity === 'ALL' || city.code === selectedCity;
+        if (!cityMatch) return false;
+
+        const isReleased = Boolean(city.released) || !Array.isArray(city.kinds) || city.kinds.length === 0;
+        if (isReleased && !includeReleased) {
+          return false;
+        }
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        activeCityBoardEl.innerHTML = '<div class="card"><div class="summary">現在発表中の警報・注意報はありません。</div></div>';
+        return;
+      }
+
+      activeCityBoardEl.innerHTML = filtered.map(city => {
+        const isReleased = Boolean(city.released) || !Array.isArray(city.kinds) || city.kinds.length === 0;
+        const cardClass = isReleased ? 'card released-item' : 'card active-warning';
+
+        let badgesHtml = '';
+        if (isReleased) {
+          const relNames = Array.isArray(city.releasedKinds) && city.releasedKinds.length > 0
+            ? '（' + city.releasedKinds.map(escapeHtml).join('・') + '）'
+            : '';
+          badgesHtml = `<span class="badge released">解除フラグON${relNames}</span>`;
+        } else {
+          badgesHtml = city.kinds.map(kindName => {
+            const isWarning = kindName.includes('警報') && !kindName.includes('注意報');
+            const badgeClass = isWarning ? 'badge warn' : 'badge adv';
+            return `<span class="${badgeClass}">${escapeHtml(kindName)}</span>`;
+          }).join('');
+        }
+
+        return `
+          <div class="${cardClass}">
+            <div class="meta">${escapeHtml(city.areaName || '')}（${escapeHtml(city.code || '')}）/ ${escapeHtml(city.updated || '')}</div>
+            <div>${badgesHtml}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function getCategoryLabel(category) {
+      if (category === 'earthquake') return '震度情報';
+      if (category === 'landslide') return '土砂災害警戒情報';
+      return '警報・注意報';
+    }
+
+    function renderAlerts() {
+      const selectedCity = citySelect.value;
+
+      const filtered = historyAlertsData.filter(item => {
+        if (alertPrefs.filterHistoryByPrefs) {
+          return matchesNotificationPrefs(item, alertPrefs, selectedCity);
+        }
+        return matchesCity(item, selectedCity);
+      });
+
+      if (filtered.length === 0) {
+        alertListEl.innerHTML = '<div class="card"><div class="summary">該当する通知履歴はありません。</div></div>';
+        return;
+      }
+
+      alertListEl.innerHTML = filtered.map(item => {
+        const cat = item.category || 'warning';
+        const catLabel = getCategoryLabel(cat);
+        const seismicInfo = (cat === 'earthquake' && item.maxSeismicLabel)
+          ? ` [最大震度${escapeHtml(item.maxSeismicLabel)}]`
+          : '';
+        const badgeClass = cat === 'earthquake' ? 'badge eq' : (cat === 'landslide' ? 'badge landslide' : 'badge warn');
+
+        return `
+          <div class="card">
+            <div class="meta">
+              <span class="${badgeClass}">${escapeHtml(catLabel)}${seismicInfo}</span>
+              ${escapeHtml(item.updated || '')}
+            </div>
+            <div class="title">${escapeHtml(item.title || '')}</div>
+            <div class="summary">${escapeHtml(item.summary || '')}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function fetchAllData() {
+      if (!GAS_ENDPOINT_URL || GAS_ENDPOINT_URL === 'YOUR_GAS_WEB_APP_URL') {
+        syncStatusEl.textContent = 'GAS_ENDPOINT_URL を設定してください。';
+        activeCityBoardEl.innerHTML = '';
+        alertListEl.innerHTML = '';
+        return;
+      }
+
+      try {
+        const [activeRes, alertsRes] = await Promise.all([
+          fetch(`${GAS_ENDPOINT_URL}?mode=active`, { cache: 'no-store' }),
+          fetch(`${GAS_ENDPOINT_URL}?mode=alerts`, { cache: 'no-store' })
+        ]);
+
+        if (!activeRes.ok || !alertsRes.ok) {
+          throw new Error(`HTTPエラー (${activeRes.status} / ${alertsRes.status})`);
+        }
+
+        const activeJson = await activeRes.json();
+        const alertsJson = await alertsRes.json();
+
+        activeCitiesData = Array.isArray(activeJson) ? activeJson : [];
+        historyAlertsData = Array.isArray(alertsJson) ? alertsJson : [];
+
+        const selectedCity = citySelect.value;
+        const notifiedSet = getNotifiedSet();
+
+        for (const item of historyAlertsData) {
+          if (!item.id || notifiedSet.has(item.id)) continue;
+          if (matchesNotificationPrefs(item, alertPrefs, selectedCity)) {
+            triggerBrowserNotification(item);
+          }
+          notifiedSet.add(item.id);
+        }
+        saveNotifiedSet(notifiedSet);
+
+        renderActiveCityBoard();
+        renderAlerts();
+        syncStatusEl.textContent = '最終更新: ' + new Date().toLocaleTimeString('ja-JP');
+      } catch (err) {
+        syncStatusEl.textContent = '更新エラー: ' + err.message;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    syncPrefsToUi();
+    fetchAllData();
+    setInterval(fetchAllData, POLL_INTERVAL_MS);
+  </script>
+</body>
+</html>
