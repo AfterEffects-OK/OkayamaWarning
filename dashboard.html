@@ -85,7 +85,7 @@
     }
 
     .page-sub {
-      margin: 2px 0 0;
+      margin: 4px 0 0;
       font-size: 12px;
       color: var(--text-muted);
       display: flex;
@@ -127,6 +127,45 @@
     .live-dot.is-error::before {
       background: #f87171;
       box-shadow: 0 0 8px #f87171;
+    }
+
+    .poll-timer-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--bg-subcard);
+      border: 1px solid var(--border-subtle);
+      font-size: 11px;
+      color: #cbd5e1;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .poll-progress-track {
+      width: 88px;
+      height: 6px;
+      border-radius: 999px;
+      background: #1e293b;
+      overflow: hidden;
+    }
+
+    .poll-progress-fill {
+      width: 100%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #38bdf8, #4ade80);
+      transition: width 0.2s linear;
+    }
+
+    .poll-progress-fill.is-sample {
+      width: 100%;
+      background: #fbbf24;
+      opacity: 0.45;
+    }
+
+    .poll-progress-fill.is-error {
+      background: #f87171;
     }
 
     .header-actions {
@@ -556,8 +595,13 @@
           <h1 class="page-title">岡山県 地震・警報・災害 発表状況ダッシュボード</h1>
           <div class="page-sub">
             <span id="statusIndicator" class="live-dot">取得中...</span>
+            <span class="poll-timer-box" title="次の自動更新までの残り時間">
+              <span id="pollCountdownText">次回更新: 60s</span>
+              <span class="poll-progress-track">
+                <span id="pollProgressFill" class="poll-progress-fill"></span>
+              </span>
+            </span>
             <span id="lastUpdatedText">最終更新: --:--:--</span>
-            <span>自動更新: 60秒間隔</span>
           </div>
         </div>
       </div>
@@ -662,6 +706,7 @@
   <script>
     const GAS_ENDPOINT_URL = 'https://script.google.com/macros/s/AKfycbz2M1tHZ5jn5kKyPnAD0f_txOE-M_dDRzXLXRELv-hO6HVd0eZuOg24M8NGJpMuSG3T/exec';
     const POLL_INTERVAL_MS = 60 * 1000;
+    const PROGRESS_TICK_MS = 200;
 
     const OKAYAMA_MUNICIPALITIES = [
       { code: '3310000', areaName: '岡山市' },
@@ -739,6 +784,8 @@
 
     const els = {
       statusIndicator: document.getElementById('statusIndicator'),
+      pollCountdownText: document.getElementById('pollCountdownText'),
+      pollProgressFill: document.getElementById('pollProgressFill'),
       lastUpdatedText: document.getElementById('lastUpdatedText'),
       refreshBtn: document.getElementById('refreshBtn'),
       sampleToggleBtn: document.getElementById('sampleToggleBtn'),
@@ -766,6 +813,36 @@
     let cityFilterMode = 'active';
     let feedFilterMode = 'all';
     let useSampleMode = new URLSearchParams(window.location.search).get('sample') === '1';
+    let nextPollAtMs = Date.now() + POLL_INTERVAL_MS;
+    let isFetchingNow = false;
+
+    function resetPollDeadline() {
+      nextPollAtMs = Date.now() + POLL_INTERVAL_MS;
+      updatePollProgressUi();
+    }
+
+    function updatePollProgressUi() {
+      if (useSampleMode) {
+        els.pollCountdownText.textContent = '自動更新: 停止中';
+        els.pollProgressFill.className = 'poll-progress-fill is-sample';
+        els.pollProgressFill.style.width = '100%';
+        return;
+      }
+
+      const remainingMs = Math.max(0, nextPollAtMs - Date.now());
+      const remainingSec = Math.ceil(remainingMs / 1000);
+      const ratioPct = Math.max(0, Math.min(100, (remainingMs / POLL_INTERVAL_MS) * 100));
+
+      els.pollCountdownText.textContent = `次回更新: ${remainingSec}s`;
+      els.pollProgressFill.className = els.statusIndicator.classList.contains('is-error')
+        ? 'poll-progress-fill is-error'
+        : 'poll-progress-fill';
+      els.pollProgressFill.style.width = `${ratioPct.toFixed(1)}%`;
+
+      if (remainingMs <= 0 && !isFetchingNow) {
+        loadDashboardData();
+      }
+    }
 
     function escapeHtml(str) {
       return String(str ?? '')
@@ -1054,9 +1131,13 @@
         els.statusIndicator.className = 'live-dot is-sample';
         els.statusIndicator.textContent = 'サンプルデータ表示中';
         els.lastUpdatedText.textContent = `表示更新: ${new Date().toLocaleTimeString('ja-JP')}`;
+        updatePollProgressUi();
         renderAll();
         return;
       }
+
+      if (isFetchingNow) return;
+      isFetchingNow = true;
 
       try {
         els.statusIndicator.className = 'live-dot';
@@ -1080,12 +1161,16 @@
         els.statusIndicator.className = 'live-dot';
         els.statusIndicator.textContent = 'リアルタイム監視中';
         els.lastUpdatedText.textContent = `最終更新: ${new Date().toLocaleTimeString('ja-JP')}`;
+        resetPollDeadline();
         renderAll();
       } catch (err) {
         console.error('Dashboard fetch error:', err);
         els.statusIndicator.className = 'live-dot is-error';
         els.statusIndicator.textContent = `取得エラー（${err.message}）`;
+        resetPollDeadline();
         renderAll();
+      } finally {
+        isFetchingNow = false;
       }
     }
 
@@ -1114,16 +1199,19 @@
     });
 
     els.refreshBtn.addEventListener('click', () => {
+      resetPollDeadline();
       loadDashboardData();
     });
 
     els.sampleToggleBtn.addEventListener('click', () => {
       useSampleMode = !useSampleMode;
+      resetPollDeadline();
       loadDashboardData();
     });
 
+    resetPollDeadline();
     loadDashboardData();
-    setInterval(loadDashboardData, POLL_INTERVAL_MS);
+    setInterval(updatePollProgressUi, PROGRESS_TICK_MS);
   </script>
 </body>
 </html>
