@@ -119,6 +119,25 @@
       background: #dc2626;
     }
 
+    /* エラーまたは ?debug=1 時のみ表示する診断バッジ */
+    .diag-note {
+      display: none;
+      position: fixed;
+      right: 12px;
+      bottom: 12px;
+      background: rgba(17, 24, 39, 0.9);
+      color: #fca5a5;
+      border: 1px solid #ef4444;
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-size: 11px;
+      max-width: 480px;
+      word-break: break-all;
+    }
+    .diag-note.show {
+      display: block;
+    }
+
     @keyframes telopSlideIn {
       from {
         opacity: 0;
@@ -147,6 +166,7 @@
 
     <div id="activeStripWrap" class="active-strip-wrap"></div>
   </div>
+  <div id="diagNote" class="diag-note"></div>
 
   <script>
     const GAS_ENDPOINT_URL = 'https://script.google.com/macros/s/AKfycbz2M1tHZ5jn5kKyPnAD0f_txOE-M_dDRzXLXRELv-hO6HVd0eZuOg24M8NGJpMuSG3T/exec';
@@ -157,11 +177,12 @@
     const params = new URLSearchParams(window.location.search);
     const targetCity = params.get('city') || 'ALL';
     const minSeismic = Number(params.get('minSeismic') || '3');
-    const position = params.get('position') || 'top'; // 'top' または 'bottom'
+    const position = params.get('position') || 'top';
     const telopDurationSec = Number(params.get('duration') || '12');
     const rotateSec = Math.max(2, Number(params.get('rotateSec') || '5'));
     const hideActiveStrip = params.get('hideActive') === '1';
     const isPreview = params.get('preview') === '1';
+    const isDebug = params.get('debug') === '1';
 
     const allowedCategories = new Set(
       (params.get('cat') || 'warning,landslide,earthquake')
@@ -174,6 +195,7 @@
     const telopBarEl = document.getElementById('telopBar');
     const telopTextEl = document.getElementById('telopText');
     const activeStripWrapEl = document.getElementById('activeStripWrap');
+    const diagNoteEl = document.getElementById('diagNote');
 
     if (position === 'bottom') {
       overlayRootEl.classList.add('pos-bottom');
@@ -188,6 +210,17 @@
     let currentChipIndex = 0;
     let isTelopActive = false;
 
+    function setDiag(message, isError) {
+      if (!isDebug && !isError) {
+        diagNoteEl.classList.remove('show');
+        return;
+      }
+      diagNoteEl.textContent = message;
+      diagNoteEl.style.color = isError ? '#fca5a5' : '#93c5fd';
+      diagNoteEl.style.borderColor = isError ? '#ef4444' : '#3b82f6';
+      diagNoteEl.classList.add('show');
+    }
+
     function getSeenSet() {
       try {
         const raw = localStorage.getItem(SEEN_OBS_KEY);
@@ -199,7 +232,11 @@
     }
 
     function saveSeenSet(set) {
-      localStorage.setItem(SEEN_OBS_KEY, JSON.stringify(Array.from(set).slice(-300)));
+      try {
+        localStorage.setItem(SEEN_OBS_KEY, JSON.stringify(Array.from(set).slice(-300)));
+      } catch (e) {
+        // ストレージ制限時は無視
+      }
     }
 
     function matchesCity(itemOrCity) {
@@ -223,9 +260,6 @@
       return matchesCity(item);
     }
 
-    /**
-     * 「岡山市に 大雨警報 洪水注意報 が発表されました」形式の文面を生成
-     */
     function buildNewsSentence(item) {
       const cat = item.category || 'warning';
 
@@ -347,7 +381,6 @@
         return;
       }
 
-      // 解除フラグON（released === true）または有効種別なしは表示から除外
       rotatableCities = (Array.isArray(activeList) ? activeList : []).filter(city => {
         const isReleased = Boolean(city.released) || !Array.isArray(city.kinds) || city.kinds.length === 0;
         if (isReleased) return false;
@@ -367,6 +400,7 @@
 
     async function pollObsOverlay() {
       if (!GAS_ENDPOINT_URL || GAS_ENDPOINT_URL === 'YOUR_GAS_WEB_APP_URL') {
+        setDiag('GAS_ENDPOINT_URL 未設定', true);
         return;
       }
 
@@ -376,7 +410,10 @@
           fetch(`${GAS_ENDPOINT_URL}?mode=alerts`, { cache: 'no-store' })
         ]);
 
-        if (!activeRes.ok || !alertsRes.ok) return;
+        if (!activeRes.ok || !alertsRes.ok) {
+          setDiag(`HTTPエラー: active=${activeRes.status}, alerts=${alertsRes.status}`, true);
+          return;
+        }
 
         const activeJson = await activeRes.json();
         const alertsJson = await alertsRes.json();
@@ -399,8 +436,12 @@
         if (latestNewMatch) {
           showNewsTelop(latestNewMatch);
         }
+
+        const activeCount = Array.isArray(activeJson) ? activeJson.length : 0;
+        setDiag(`OK active=${activeCount} alerts=${alerts.length} (${new Date().toLocaleTimeString('ja-JP')})`, false);
       } catch (err) {
         console.error('OBS poll error:', err);
+        setDiag(`通信/パースエラー: ${err.message}`, true);
       }
     }
 
@@ -430,6 +471,7 @@
         title: '岡山市：大雨警報',
         cities: [{ code: '3310000', areaName: '岡山市', kinds: [{ name: '大雨警報' }, { name: '洪水注意報' }] }]
       });
+      setDiag('PREVIEW MODE', false);
     } else {
       pollObsOverlay();
       setInterval(pollObsOverlay, POLL_INTERVAL_MS);
