@@ -182,12 +182,31 @@
       padding: calc(1px * var(--chip-scale)) calc(8px * var(--chip-scale));
       border-radius: calc(3px * var(--chip-scale));
       font-size: calc(12px * var(--chip-scale));
-      font-weight: 500;
-      color: #ffffff;
-      background: #d97706;
+      font-weight: 700;
+      color: #111827;
+      background: #facc15;
     }
+    /* 警戒レベル2相当：注意報（黄） */
+    .kind-pill.lv2 {
+      background: #facc15;
+      color: #111827;
+    }
+    /* 警戒レベル3相当：警報（赤） */
+    .kind-pill.lv3,
     .kind-pill.warn {
       background: #dc2626;
+      color: #ffffff;
+    }
+    /* 警戒レベル4相当：土砂災害警戒情報・氾濫危険情報（紫） */
+    .kind-pill.lv4 {
+      background: #7e22ce;
+      color: #ffffff;
+    }
+    /* 警戒レベル5相当：特別警報（黒＋白枠） */
+    .kind-pill.lv5 {
+      background: #0c000c;
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.72);
     }
 
     .diag-note {
@@ -283,12 +302,13 @@
       rotateSec: 5,
       showAdvisory: true,
       earthquakeVerticalLeft: true,
+      jmaLevelBorderSync: true,
       chipScale: 2,
       chipOffsetY: 25,
       chipAlpha: 0.84,
       chipBg: '#111827',
       chipText: '#ffffff',
-      chipBorder: '#ef4444',
+      chipBorder: '#dc2626',
       telopSize: 32,
       telopTopLines: 3,
       telopText: '#ffffff',
@@ -310,13 +330,19 @@
       {
         code: '3310000',
         areaName: '岡山市',
-        kinds: ['大雨警報', '洪水注意報'],
+        kinds: ['土砂災害警戒情報', '大雨警報', '洪水注意報'],
         released: false
       },
       {
         code: '3320200',
         areaName: '倉敷市',
-        kinds: ['強風注意報'],
+        kinds: ['大雨特別警報', '暴風警報'],
+        released: false
+      },
+      {
+        code: '3320300',
+        areaName: '津山市',
+        kinds: ['強風注意報', '雷注意報'],
         released: false
       },
       {
@@ -342,11 +368,43 @@
 
     const SAMPLE_WARN_ALERT = {
       category: 'warning',
-      title: '岡山市：大雨警報',
+      title: '岡山市：土砂災害警戒情報 大雨警報',
       cities: [
-        { code: '3310000', areaName: '岡山市', kinds: [{ name: '大雨警報' }, { name: '洪水注意報' }] }
+        { code: '3310000', areaName: '岡山市', kinds: [{ name: '土砂災害警戒情報' }, { name: '大雨警報' }, { name: '洪水注意報' }] }
       ]
     };
+
+    function getJmaAlertLevelMeta(kindName) {
+      const name = String(kindName || '').trim();
+      if (name.includes('特別警報')) {
+        return { level: 5, cls: 'lv5', color: '#0c000c', borderColor: '#3f3f46' };
+      }
+      if (
+        name.includes('土砂災害警戒情報') ||
+        name.includes('氾濫危険情報') ||
+        name.includes('記録的短時間大雨情報')
+      ) {
+        return { level: 4, cls: 'lv4', color: '#7e22ce', borderColor: '#7e22ce' };
+      }
+      if (name.includes('警報') && !name.includes('注意報')) {
+        return { level: 3, cls: 'lv3', color: '#dc2626', borderColor: '#dc2626' };
+      }
+      return { level: 2, cls: 'lv2', color: '#facc15', borderColor: '#facc15' };
+    }
+
+    function getHighestLevelBorderColor(kinds) {
+      if (!Array.isArray(kinds) || kinds.length === 0) {
+        return runtimeConfig.chipBorder;
+      }
+      let highest = { level: 0, borderColor: runtimeConfig.chipBorder };
+      for (const k of kinds) {
+        const meta = getJmaAlertLevelMeta(k);
+        if (meta.level > highest.level) {
+          highest = meta;
+        }
+      }
+      return highest.borderColor;
+    }
 
     function normalizeHex(raw, fallback) {
       if (!raw) return fallback;
@@ -387,12 +445,15 @@
       const earthquakeVerticalLeft = params.has('eqVertical')
         ? params.get('eqVertical') !== '0'
         : (stored.earthquakeVerticalLeft !== false);
+      const jmaLevelBorderSync = params.has('jmaBorder')
+        ? params.get('jmaBorder') !== '0'
+        : (stored.jmaLevelBorderSync !== false);
       const chipScale = Math.max(0.5, params.has('chipScale') ? Number(params.get('chipScale')) : Number(stored.chipScale ?? 2));
       const chipOffsetY = params.has('chipOffsetY') ? Number(params.get('chipOffsetY')) : Number(stored.chipOffsetY ?? 25);
       const chipAlpha = params.has('chipAlpha') ? Number(params.get('chipAlpha')) : Number(stored.chipAlpha ?? 0.84);
       const chipBg = params.has('chipBg') ? normalizeHex(params.get('chipBg'), '#111827') : normalizeHex(stored.chipBg, '#111827');
       const chipText = params.has('chipText') ? normalizeHex(params.get('chipText'), '#ffffff') : normalizeHex(stored.chipText, '#ffffff');
-      const chipBorder = params.has('chipBorder') ? normalizeHex(params.get('chipBorder'), '#ef4444') : normalizeHex(stored.chipBorder, '#ef4444');
+      const chipBorder = params.has('chipBorder') ? normalizeHex(params.get('chipBorder'), '#dc2626') : normalizeHex(stored.chipBorder, '#dc2626');
       const telopSize = Math.max(12, params.has('telopSize') ? Number(params.get('telopSize')) : Number(stored.telopSize ?? 32));
       const telopTopLines = Math.max(0, params.has('telopTopLines') ? Number(params.get('telopTopLines')) : Number(stored.telopTopLines ?? 3));
       const telopText = params.has('telopText') ? normalizeHex(params.get('telopText'), '#ffffff') : normalizeHex(stored.telopText, '#ffffff');
@@ -407,6 +468,7 @@
         rotateSec: Number.isNaN(rotateSec) ? 5 : rotateSec,
         showAdvisory,
         earthquakeVerticalLeft,
+        jmaLevelBorderSync,
         chipScale: Number.isNaN(chipScale) ? 2 : chipScale,
         chipOffsetY: Number.isNaN(chipOffsetY) ? 25 : chipOffsetY,
         chipAlpha: Number.isNaN(chipAlpha) ? 0.84 : chipAlpha,
@@ -743,14 +805,20 @@
     }
 
     function renderSingleCityChip(city) {
-      const pills = city.kinds.map(kindName => {
-        const isWarn = kindName.includes('警報') && !kindName.includes('注意報');
-        const cls = isWarn ? 'kind-pill warn' : 'kind-pill';
-        return `<span class="${cls}">${escapeHtml(kindName)}</span>`;
+      const sortedKinds = [...city.kinds].sort(
+        (a, b) => getJmaAlertLevelMeta(b).level - getJmaAlertLevelMeta(a).level
+      );
+      const pills = sortedKinds.map(kindName => {
+        const meta = getJmaAlertLevelMeta(kindName);
+        return `<span class="kind-pill ${meta.cls}">${escapeHtml(kindName)}</span>`;
       }).join('');
 
+      const borderStyle = runtimeConfig.jmaLevelBorderSync
+        ? ` style="border-left-color: ${getHighestLevelBorderColor(sortedKinds)};"`
+        : '';
+
       activeStripWrapEl.innerHTML = `
-        <div class="city-chip">
+        <div class="city-chip"${borderStyle}>
           <span class="city-name">${escapeHtml(city.areaName || '')}</span>
           ${pills}
         </div>
