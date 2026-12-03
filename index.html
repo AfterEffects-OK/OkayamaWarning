@@ -322,7 +322,6 @@
       cursor: pointer;
     }
 
-    /* リアルタイムプレビュー枠 */
     .preview-stage {
       position: relative;
       min-height: 340px;
@@ -698,7 +697,12 @@
               </label>
 
               <label class="field">
-                <span>表示時間（秒）</span>
+                <span>チャンク表示時間（秒・最低10秒）</span>
+                <input id="chunkSecInput" type="number" step="1" min="10" max="120" value="10" />
+              </label>
+
+              <label class="field">
+                <span>通常テロップ表示時間（秒）</span>
                 <input id="durationInput" type="number" step="1" min="3" max="120" value="12" />
               </label>
             </div>
@@ -721,15 +725,15 @@
         <section class="acc-card is-open" data-acc>
           <button type="button" class="acc-trigger" aria-expanded="true">
             <span class="acc-left">
-              <h2 class="acc-title">リアルタイムプレビュー（塊分割再生）</h2>
+              <h2 class="acc-title">リアルタイムプレビュー</h2>
               <span class="acc-tag">LIVE PREVIEW</span>
             </span>
             <span class="acc-chevron">▼</span>
           </button>
           <div class="acc-panel">
             <div class="btn-row">
-              <button id="togglePreviewEqBtn" type="button" class="action-btn secondary">地震塊プレビュー（開始/停止）</button>
-              <button id="nextPreviewChunkBtn" type="button" class="action-btn secondary">次の塊へ</button>
+              <button id="togglePreviewEqBtn" type="button" class="action-btn secondary">地震プレビュー（開始/停止）</button>
+              <button id="nextPreviewChunkBtn" type="button" class="action-btn secondary">次の表示へ</button>
               <button id="togglePreviewTelopBtn" type="button" class="action-btn secondary">警報テロップ（切替）</button>
               <button id="cyclePreviewChipBtn" type="button" class="action-btn secondary">次の市町村チップへ</button>
             </div>
@@ -758,7 +762,7 @@
             <div class="url-label">固定OBS用 URL（パラメータ不要・設定自動同期）</div>
             <div id="generatedUrlBox" class="url-box"></div>
 
-            <div class="url-label">OBS 地震塊プレビュー用 URL（?preview=1）</div>
+            <div class="url-label">OBS 地震プレビュー用 URL（?preview=1）</div>
             <div id="previewUrlBox" class="url-box"></div>
 
             <div class="btn-row">
@@ -820,6 +824,7 @@
       telopTopLinesRange: document.getElementById('telopTopLinesRange'),
       telopTopLinesInput: document.getElementById('telopTopLinesInput'),
       telopTopLinesBadge: document.getElementById('telopTopLinesBadge'),
+      chunkSecInput: document.getElementById('chunkSecInput'),
       durationInput: document.getElementById('durationInput'),
       telopTextInput: document.getElementById('telopTextInput'),
       telopStrokeInput: document.getElementById('telopStrokeInput'),
@@ -859,6 +864,7 @@
       chipBorder: '#ef4444',
       telopSize: 32,
       telopTopLines: 3,
+      chunkSec: 10,
       duration: 12,
       telopText: '#ffffff',
       telopStroke: '#000000'
@@ -884,7 +890,7 @@
     };
 
     let state = { ...DEFAULTS };
-    let pvTelopMode = 'none'; // 'none' | 'warning' | 'earthquake'
+    let pvTelopMode = 'none';
     let pvChunkIndex = 0;
     let pvAutoTimer = null;
     let pvChipIdx = 0;
@@ -917,7 +923,7 @@
       return s.startsWith('震度') ? s : `震度${s}`;
     }
 
-    function buildSampleEarthquakeChunks(cfg) {
+    function buildSampleEarthquakeChunks() {
       const timeLabel = formatOccurrenceTimeJa(SAMPLE_EQ_EVENT);
       const introChunk = `${timeLabel}に地震がありました。岡山県内の震度は次のとおりです。`;
 
@@ -1015,6 +1021,8 @@
     }
 
     function readConfig() {
+      const rawChunkSec = Number(els.chunkSecInput.value);
+      const safeChunkSec = Math.max(10, Number.isNaN(rawChunkSec) ? 10 : rawChunkSec);
       return {
         obsBaseUrl: els.obsBaseUrl.value.trim(),
         city: state.city,
@@ -1031,6 +1039,7 @@
         chipBorder: els.chipBorderInput.value || '#ef4444',
         telopSize: Math.max(12, Number(els.telopSizeInput.value) || 32),
         telopTopLines: Math.max(0, Number(els.telopTopLinesInput.value) || 0),
+        chunkSec: safeChunkSec,
         duration: Math.max(3, Number(els.durationInput.value) || 12),
         telopText: els.telopTextInput.value || '#ffffff',
         telopStroke: els.telopStrokeInput.value || '#000000',
@@ -1039,7 +1048,10 @@
     }
 
     function applyConfig(cfg) {
-      state = { ...DEFAULTS, ...cfg };
+      const merged = { ...DEFAULTS, ...cfg };
+      merged.chunkSec = Math.max(10, Number(merged.chunkSec) || 10);
+      state = merged;
+
       els.obsBaseUrl.value = state.obsBaseUrl || '';
       els.showAdvisoryCheck.checked = Boolean(state.showAdvisory);
       els.earthquakeVerticalCheck.checked = state.earthquakeVerticalLeft !== false;
@@ -1064,6 +1076,7 @@
       els.telopTopLinesInput.value = state.telopTopLines;
       els.telopTopLinesRange.value = state.telopTopLines;
 
+      els.chunkSecInput.value = state.chunkSec;
       els.durationInput.value = state.duration;
       els.telopTextInput.value = state.telopText;
       els.telopStrokeInput.value = state.telopStroke;
@@ -1090,8 +1103,7 @@
     function schedulePreviewAutoAdvance(cfg, chunksLength) {
       stopPreviewAutoTimer();
       if (pvTelopMode !== 'earthquake' || chunksLength <= 1) return;
-      const totalMs = Math.max(3, cfg.duration) * 1000;
-      const stepMs = Math.max(2200, Math.round(totalMs / chunksLength));
+      const stepMs = Math.max(10, Number(cfg.chunkSec) || 10) * 1000;
       pvAutoTimer = setTimeout(() => {
         pvChunkIndex = (pvChunkIndex + 1) % chunksLength;
         renderLivePreview(readConfig(), false);
@@ -1120,12 +1132,13 @@
       const isEqVertical = pvTelopMode === 'earthquake' && cfg.earthquakeVerticalLeft;
 
       if (pvTelopMode === 'earthquake') {
-        const chunks = buildSampleEarthquakeChunks(cfg);
+        const chunks = buildSampleEarthquakeChunks();
         const safeIdx = pvChunkIndex % chunks.length;
         const currentChunk = chunks[safeIdx];
+        const secPerChunk = Math.max(10, Number(cfg.chunkSec) || 10);
         els.pvTelop.className = isEqVertical ? 'pv-telop is-earthquake-vertical show' : 'pv-telop show';
         els.pvTelopText.innerHTML = isEqVertical ? formatVerticalSafeHtml(currentChunk) : escapeHtml(currentChunk);
-        els.pvChunkMeta.textContent = `地震テロップ 塊 ${safeIdx + 1} / ${chunks.length}（${isEqVertical ? '左縦書き' : '横書き'}）`;
+        els.pvChunkMeta.textContent = `地震テロップ ${safeIdx + 1} / ${chunks.length}（${secPerChunk}秒/表示・${isEqVertical ? '左縦書き' : '横書き'}）`;
         if (allowAutoSchedule) {
           schedulePreviewAutoAdvance(cfg, chunks.length);
         }
@@ -1220,6 +1233,12 @@
     bindRangeAndNumber(els.telopSizeRange, els.telopSizeInput);
     bindRangeAndNumber(els.telopTopLinesRange, els.telopTopLinesInput);
 
+    els.chunkSecInput.addEventListener('change', () => {
+      const v = Math.max(10, Number(els.chunkSecInput.value) || 10);
+      els.chunkSecInput.value = v;
+      refreshAll('チャンク表示時間を更新し、OBSへ同期しました。');
+    });
+
     [
       els.obsBaseUrl,
       els.showAdvisoryCheck,
@@ -1228,6 +1247,7 @@
       els.chipBgInput,
       els.chipTextInput,
       els.chipBorderInput,
+      els.chunkSecInput,
       els.durationInput,
       els.telopTextInput,
       els.telopStrokeInput
@@ -1249,7 +1269,7 @@
 
     els.nextPreviewChunkBtn.addEventListener('click', () => {
       const cfg = readConfig();
-      const chunks = buildSampleEarthquakeChunks(cfg);
+      const chunks = buildSampleEarthquakeChunks();
       pvTelopMode = 'earthquake';
       pvChunkIndex = (pvChunkIndex + 1) % chunks.length;
       renderLivePreview(cfg);
