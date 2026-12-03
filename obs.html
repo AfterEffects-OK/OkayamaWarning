@@ -74,9 +74,9 @@
       line-height: 1.5;
       letter-spacing: 0.03em;
       color: var(--telop-text-color);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      white-space: normal;
+      overflow-wrap: normal;
+      word-break: keep-all;
       text-shadow:
         0 0 6px var(--telop-stroke-color),
         0 2px 6px var(--telop-stroke-color),
@@ -85,19 +85,34 @@
         0 2px 0 var(--telop-stroke-color),
         0 -2px 0 var(--telop-stroke-color);
     }
+    .telop-token {
+      display: inline-block;
+      white-space: nowrap;
+    }
+    .telop-sep {
+      display: inline;
+      white-space: normal;
+    }
+    .telop-bar.is-two-lines .telop-text {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      overflow: hidden;
+    }
 
-    /* 地震テロップ専用：画面左側・縦書き */
+    /* 地震テロップ専用：画面左側・縦書き（少し上寄せ） */
     .telop-bar.is-earthquake-vertical {
       position: fixed;
       left: 24px;
-      top: calc(20px + (var(--telop-size) * 1.5 * var(--telop-top-lines)));
-      bottom: 24px;
+      top: calc(10px + (var(--telop-size) * 0.75 * var(--telop-top-lines)));
+      bottom: 18px;
       width: auto;
       max-width: calc(100vw - 48px);
       height: auto;
-      max-height: calc(100vh - 48px - (var(--telop-size) * 1.5 * var(--telop-top-lines)));
+      max-height: calc(100vh - 28px - (var(--telop-size) * 0.75 * var(--telop-top-lines)));
       margin-top: 0;
-      padding: 8px 6px;
+      padding: 4px 6px;
       text-align: left;
       animation: telopVerticalIn 0.22s ease-out;
     }
@@ -109,12 +124,23 @@
       writing-mode: vertical-rl;
       text-orientation: upright;
       white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      overflow: visible;
       max-width: none;
       max-height: 100%;
       letter-spacing: 0.06em;
       line-height: 1.45;
+    }
+    .telop-bar.is-earthquake-vertical.is-two-lines .telop-text {
+      display: flex;
+      flex-direction: column;
+      flex-wrap: wrap;
+      align-content: flex-start;
+      column-gap: 0.45em;
+      white-space: normal;
+    }
+    .telop-bar.is-earthquake-vertical .telop-token {
+      display: inline-block;
+      white-space: nowrap;
     }
     .telop-bar.is-earthquake-vertical .num-upright {
       text-combine-upright: all;
@@ -252,6 +278,7 @@
       city: 'ALL',
       minSeismic: 3,
       position: 'top',
+      chunkSec: 10,
       duration: 12,
       rotateSec: 5,
       showAdvisory: true,
@@ -307,6 +334,8 @@
       const city = params.has('city') ? params.get('city') : (stored.city || 'ALL');
       const minSeismic = params.has('minSeismic') ? Number(params.get('minSeismic')) : Number(stored.minSeismic ?? 3);
       const position = params.has('position') ? params.get('position') : (stored.position || 'top');
+      const rawChunkSec = params.has('chunkSec') ? Number(params.get('chunkSec')) : Number(stored.chunkSec ?? 10);
+      const chunkSec = Math.max(10, Number.isNaN(rawChunkSec) ? 10 : rawChunkSec);
       const duration = params.has('duration') ? Number(params.get('duration')) : Number(stored.duration ?? 12);
       const rotateSec = Math.max(2, params.has('rotateSec') ? Number(params.get('rotateSec')) : Number(stored.rotateSec ?? 5));
       const showAdvisory = params.has('showAdvisory')
@@ -330,6 +359,7 @@
         city,
         minSeismic: Number.isNaN(minSeismic) ? 3 : minSeismic,
         position: position === 'bottom' ? 'bottom' : 'top',
+        chunkSec,
         duration: Number.isNaN(duration) ? 12 : duration,
         rotateSec: Number.isNaN(rotateSec) ? 5 : rotateSec,
         showAdvisory,
@@ -461,9 +491,32 @@
       return s.startsWith('震度') ? s : `震度${s}`;
     }
 
-    function buildEarthquakeChunks(item) {
+    function getMaxAreasPerTwoLines(useVertical) {
+      const fontPx = Math.max(12, Number(runtimeConfig.telopSize) || 32);
+      if (useVertical) {
+        const topOffset = 10 + (fontPx * 0.75 * (Number(runtimeConfig.telopTopLines) || 0));
+        const availHeight = Math.max(180, window.innerHeight - topOffset - 28);
+        const charsPerCol = Math.max(6, Math.floor((availHeight / (fontPx * 1.08)) * 2));
+        return Math.max(2, Math.floor((charsPerCol - 5) / 5));
+      }
+      const availWidth = Math.max(240, window.innerWidth - 64);
+      const charsPerTwoLines = Math.max(10, Math.floor((availWidth / (fontPx * 1.04)) * 2));
+      return Math.max(2, Math.floor((charsPerTwoLines - 5) / 5));
+    }
+
+    function splitHeadingAreasIntoChunks(heading, areas, maxPerChunk) {
+      if (areas.length === 0) return [`${heading}`];
+      const result = [];
+      for (let i = 0; i < areas.length; i += maxPerChunk) {
+        const slice = areas.slice(i, i + maxPerChunk);
+        result.push(`${heading}\u3000${slice.join(' ')}`);
+      }
+      return result;
+    }
+
+    function buildEarthquakeChunks(item, useVertical = false) {
       const timeLabel = formatOccurrenceTimeJa(item);
-      const introChunk = `${timeLabel}に地震がありました。岡山県内の震度は次のとおりです。`;
+      const introChunk = `${timeLabel}に地震がありました。 岡山県内の震度は次のとおりです。`;
 
       const targetCity = runtimeConfig.city;
       const allCities = Array.isArray(item.cities) ? item.cities : [];
@@ -492,17 +545,19 @@
         groupsMap.set(normalizeSeismicHeading(item.maxSeismicLabel), ['岡山県内']);
       }
 
-      const detailChunks = Array.from(groupsMap.entries()).map(
-        ([heading, areas]) => `${heading}\u3000${areas.join(' ')}`
-      );
+      const maxPerChunk = getMaxAreasPerTwoLines(useVertical);
+      const detailChunks = [];
+      for (const [heading, areas] of groupsMap.entries()) {
+        detailChunks.push(...splitHeadingAreasIntoChunks(heading, areas, maxPerChunk));
+      }
 
       return [introChunk, ...detailChunks];
     }
 
-    function buildTelopChunks(item) {
+    function buildTelopChunks(item, useVertical = false) {
       const cat = item.category || 'warning';
       if (cat === 'earthquake') {
-        return buildEarthquakeChunks(item);
+        return buildEarthquakeChunks(item, useVertical);
       }
 
       const targetCity = runtimeConfig.city;
@@ -525,8 +580,21 @@
       return [item.title ? `${item.title} が発表されました` : '気象・災害情報が発表されました'];
     }
 
-    function formatVerticalSafeHtml(text) {
-      return escapeHtml(text).replace(/(\d+)/g, '<span class="num-upright">$1</span>');
+    function formatTokenHtml(token, useVertical) {
+      const escaped = escapeHtml(token);
+      if (!useVertical) return escaped;
+      return escaped.replace(/(\d+)/g, '<span class="num-upright">$1</span>');
+    }
+
+    function buildTokenizedTelopHtml(text, useVertical) {
+      const parts = String(text).split(/([\u3000\s]+)/);
+      return parts.map(part => {
+        if (!part) return '';
+        if (/^[\u3000\s]+$/.test(part)) {
+          return `<span class="telop-sep">${escapeHtml(part)}</span>`;
+        }
+        return `<span class="telop-token">${formatTokenHtml(part, useVertical)}</span>`;
+      }).join('');
     }
 
     function syncChipVisibility() {
@@ -544,18 +612,32 @@
       }
     }
 
-    function renderTelopChunkText(text, useVertical) {
+    function fitTwoLinesIfNeeded(useVertical) {
+      telopBarEl.classList.remove('is-two-lines');
       if (useVertical) {
-        telopTextEl.innerHTML = formatVerticalSafeHtml(text);
-      } else {
-        telopTextEl.textContent = text;
+        const fontPx = Math.max(12, Number(runtimeConfig.telopSize) || 32);
+        const topOffset = 10 + (fontPx * 0.75 * (Number(runtimeConfig.telopTopLines) || 0));
+        const availHeight = Math.max(160, window.innerHeight - topOffset - 24);
+        if (telopTextEl.scrollHeight > availHeight) {
+          telopBarEl.classList.add('is-two-lines');
+        }
+        return;
       }
+      const availWidth = Math.max(200, telopBarEl.clientWidth - 24);
+      if (telopTextEl.scrollWidth > availWidth) {
+        telopBarEl.classList.add('is-two-lines');
+      }
+    }
+
+    function renderTelopChunkText(text, useVertical) {
+      telopTextEl.innerHTML = buildTokenizedTelopHtml(text, useVertical);
+      requestAnimationFrame(() => fitTwoLinesIfNeeded(useVertical));
     }
 
     function showNewsTelop(item) {
       const cat = item.category || 'warning';
-      const chunks = buildTelopChunks(item);
       const useVertical = cat === 'earthquake' && runtimeConfig.earthquakeVerticalLeft;
+      const chunks = buildTelopChunks(item, useVertical);
 
       clearTelopTimers();
       currentTelopCategory = cat;
@@ -564,14 +646,15 @@
 
       telopBarEl.className = useVertical ? 'telop-bar is-earthquake-vertical show' : 'telop-bar show';
 
-      const totalMs = Math.max(3, runtimeConfig.duration) * 1000;
-      const perChunkMs = Math.max(2200, Math.round(totalMs / Math.max(1, chunks.length)));
+      const perChunkMs = cat === 'earthquake'
+        ? Math.max(10, Number(runtimeConfig.chunkSec) || 10) * 1000
+        : Math.max(10, Number(runtimeConfig.duration) || 10) * 1000;
 
       let idx = 0;
       const stepNext = () => {
         if (!isTelopActive) return;
         if (idx >= chunks.length) {
-          telopBarEl.classList.remove('show', 'is-earthquake-vertical');
+          telopBarEl.classList.remove('show', 'is-earthquake-vertical', 'is-two-lines');
           isTelopActive = false;
           syncChipVisibility();
           startChipRotation();
@@ -759,7 +842,7 @@
           ]
         });
       }
-      setDiag('PREVIEW MODE (CHUNKED)', false);
+      setDiag('PREVIEW MODE', false);
     } else {
       pollObsOverlay();
       setInterval(pollObsOverlay, POLL_INTERVAL_MS);
