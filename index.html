@@ -20,7 +20,7 @@
       line-height: 1.5;
     }
     .container {
-      max-width: 780px;
+      max-width: 820px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
@@ -151,13 +151,113 @@
       color: #4ade80;
       min-height: 18px;
     }
+
+    /* リアルタイムプレビュー枠 */
+    .preview-stage {
+      position: relative;
+      min-height: 300px;
+      padding: 16px 20px;
+      border-radius: 8px;
+      border: 1px solid #475569;
+      background:
+        linear-gradient(135deg, rgba(15, 23, 42, 0.88), rgba(30, 41, 59, 0.88)),
+        repeating-linear-gradient(
+          45deg,
+          #1e293b 0px,
+          #1e293b 16px,
+          #0f172a 16px,
+          #0f172a 32px
+        );
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 10px;
+      --pv-telop-size: 32px;
+      --pv-telop-top-lines: 3;
+      --pv-telop-text: #ffffff;
+      --pv-telop-stroke: #000000;
+      --pv-chip-scale: 2;
+      --pv-chip-offset-y: 25px;
+      --pv-chip-bg: rgba(17, 24, 39, 0.84);
+      --pv-chip-text: #ffffff;
+      --pv-chip-border: #ef4444;
+    }
+    .preview-stage.pos-bottom {
+      justify-content: flex-end;
+    }
+    .pv-telop {
+      display: none;
+      width: 100%;
+      margin-top: calc(1.5em * var(--pv-telop-top-lines));
+      padding: 4px 12px;
+      text-align: center;
+    }
+    .pv-telop.show {
+      display: block;
+    }
+    .pv-telop-text {
+      display: inline-block;
+      font-size: var(--pv-telop-size);
+      font-weight: 700;
+      line-height: 1.5;
+      letter-spacing: 0.03em;
+      color: var(--pv-telop-text);
+      white-space: nowrap;
+      text-shadow:
+        0 0 6px var(--pv-telop-stroke),
+        0 2px 6px var(--pv-telop-stroke),
+        2px 0 0 var(--pv-telop-stroke),
+        -2px 0 0 var(--pv-telop-stroke),
+        0 2px 0 var(--pv-telop-stroke),
+        0 -2px 0 var(--pv-telop-stroke);
+    }
+    .pv-chip-wrap {
+      display: flex;
+      align-items: center;
+      margin-top: var(--pv-chip-offset-y);
+    }
+    .pv-chip-wrap.hidden {
+      display: none;
+    }
+    .pv-chip {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: calc(6px * var(--pv-chip-scale));
+      background: var(--pv-chip-bg);
+      border-left: calc(4px * var(--pv-chip-scale)) solid var(--pv-chip-border);
+      border-radius: calc(4px * var(--pv-chip-scale));
+      padding: calc(5px * var(--pv-chip-scale)) calc(12px * var(--pv-chip-scale));
+      font-size: calc(14px * var(--pv-chip-scale));
+      line-height: 1.3;
+    }
+    .pv-city {
+      font-weight: 700;
+      color: var(--pv-chip-text);
+    }
+    .pv-pill {
+      padding: calc(1px * var(--pv-chip-scale)) calc(8px * var(--pv-chip-scale));
+      border-radius: calc(3px * var(--pv-chip-scale));
+      font-size: calc(12px * var(--pv-chip-scale));
+      font-weight: 500;
+      color: #ffffff;
+      background: #d97706;
+    }
+    .pv-pill.warn {
+      background: #dc2626;
+    }
+    .pv-empty-note {
+      font-size: 13px;
+      color: #94a3b8;
+    }
   </style>
 </head>
 <body>
   <div class="container">
     <div>
       <h1>OBS災害オーバーレイ 設定パネル</h1>
-      <p class="sub">設定を変更するとOBSブラウザソース用URLが自動生成されます。設定はブラウザに自動保存されます。</p>
+      <p class="sub">設定を変更するとリアルタイムプレビューとOBSブラウザソース用URLが自動更新されます。</p>
     </div>
 
     <div class="card">
@@ -277,6 +377,22 @@
     </div>
 
     <div class="card">
+      <div class="card-title">リアルタイムプレビュー</div>
+      <div class="btn-row">
+        <button id="togglePreviewTelopBtn" type="button" class="secondary">速報テロップ表示テスト（切替）</button>
+        <button id="cyclePreviewChipBtn" type="button" class="secondary">次の市町村チップへ</button>
+      </div>
+      <div id="previewStage" class="preview-stage">
+        <div id="pvTelop" class="pv-telop">
+          <div id="pvTelopText" class="pv-telop-text"></div>
+        </div>
+        <div id="pvChipWrap" class="pv-chip-wrap">
+          <div id="pvChip" class="pv-chip"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
       <div class="card-title">生成された OBS ブラウザソース URL</div>
       <div id="generatedUrlBox" class="url-box"></div>
       <div id="previewUrlBox" class="url-box"></div>
@@ -310,6 +426,13 @@
       durationInput: document.getElementById('durationInput'),
       telopTextInput: document.getElementById('telopTextInput'),
       telopStrokeInput: document.getElementById('telopStrokeInput'),
+      previewStage: document.getElementById('previewStage'),
+      pvTelop: document.getElementById('pvTelop'),
+      pvTelopText: document.getElementById('pvTelopText'),
+      pvChipWrap: document.getElementById('pvChipWrap'),
+      pvChip: document.getElementById('pvChip'),
+      togglePreviewTelopBtn: document.getElementById('togglePreviewTelopBtn'),
+      cyclePreviewChipBtn: document.getElementById('cyclePreviewChipBtn'),
       generatedUrlBox: document.getElementById('generatedUrlBox'),
       previewUrlBox: document.getElementById('previewUrlBox'),
       copyObsUrlBtn: document.getElementById('copyObsUrlBtn'),
@@ -338,8 +461,27 @@
       telopStroke: '#000000'
     };
 
+    const SAMPLE_CITIES = [
+      { code: '3310000', areaName: '岡山市', kinds: ['大雨警報', '洪水注意報'] },
+      { code: '3320200', areaName: '倉敷市', kinds: ['強風注意報'] },
+      { code: '3320300', areaName: '津山市', kinds: ['雷注意報', '大雨警報'] }
+    ];
+
+    let pvShowTelop = false;
+    let pvChipIdx = 0;
+
     function stripHash(hex) {
       return String(hex || '').replace(/^#/, '');
+    }
+
+    function hexToRgba(hex, alpha) {
+      const clean = String(hex || '#111827').replace('#', '');
+      const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
+      const r = parseInt(full.slice(0, 2), 16) || 17;
+      const g = parseInt(full.slice(2, 4), 16) || 24;
+      const b = parseInt(full.slice(4, 6), 16) || 39;
+      const a = Math.min(1, Math.max(0, Number(alpha)));
+      return `rgba(${r}, ${g}, ${b}, ${Number.isNaN(a) ? 0.84 : a})`;
     }
 
     function getDefaultObsUrl() {
@@ -398,6 +540,55 @@
       els.telopStrokeInput.value = merged.telopStroke;
     }
 
+    function renderLivePreview(cfg) {
+      const stageStyle = els.previewStage.style;
+      stageStyle.setProperty('--pv-telop-size', `${Math.max(12, Number(cfg.telopSize) || 32)}px`);
+      stageStyle.setProperty('--pv-telop-top-lines', `${Math.max(0, Number(cfg.telopTopLines) || 3)}`);
+      stageStyle.setProperty('--pv-telop-text', cfg.telopText || '#ffffff');
+      stageStyle.setProperty('--pv-telop-stroke', cfg.telopStroke || '#000000');
+      stageStyle.setProperty('--pv-chip-scale', `${Math.max(0.5, Number(cfg.chipScale) || 2)}`);
+      stageStyle.setProperty('--pv-chip-offset-y', `${Number(cfg.chipOffsetY) || 25}px`);
+      stageStyle.setProperty('--pv-chip-bg', hexToRgba(cfg.chipBg, cfg.chipAlpha));
+      stageStyle.setProperty('--pv-chip-text', cfg.chipText || '#ffffff');
+      stageStyle.setProperty('--pv-chip-border', cfg.chipBorder || '#ef4444');
+
+      els.previewStage.classList.toggle('pos-bottom', cfg.position === 'bottom');
+
+      const cityMatchFn = c => !cfg.city || cfg.city === 'ALL' || c.code === cfg.city;
+      const sampleSource = SAMPLE_CITIES.filter(cityMatchFn);
+      const baseCity = sampleSource[0] || SAMPLE_CITIES[0];
+      const filteredTelopKinds = baseCity.kinds.filter(k => cfg.showAdvisory || !k.includes('注意報'));
+      const telopKindsText = filteredTelopKinds.length > 0 ? filteredTelopKinds.join(' ') : '大雨警報';
+      els.pvTelopText.textContent = `${baseCity.areaName}に ${telopKindsText} が発表されました`;
+      els.pvTelop.classList.toggle('show', pvShowTelop);
+
+      const visibleChips = (sampleSource.length > 0 ? sampleSource : SAMPLE_CITIES)
+        .map(c => ({
+          areaName: c.areaName,
+          kinds: c.kinds.filter(k => cfg.showAdvisory || !k.includes('注意報'))
+        }))
+        .filter(c => c.kinds.length > 0);
+
+      if (pvShowTelop) {
+        els.pvChipWrap.classList.add('hidden');
+        els.pvChip.innerHTML = '';
+        return;
+      }
+
+      els.pvChipWrap.classList.remove('hidden');
+      if (visibleChips.length === 0) {
+        els.pvChip.innerHTML = '<span class="pv-empty-note">表示対象の警報・注意報がありません（注意報OFF時は警報のみ表示）</span>';
+        return;
+      }
+
+      const current = visibleChips[pvChipIdx % visibleChips.length];
+      const pills = current.kinds.map(k => {
+        const isWarn = k.includes('警報') && !k.includes('注意報');
+        return `<span class="pv-pill ${isWarn ? 'warn' : ''}">${k}</span>`;
+      }).join('');
+      els.pvChip.innerHTML = `<span class="pv-city">${current.areaName}</span>${pills}`;
+    }
+
     function buildObsUrl(extraParams = {}) {
       const cfg = readConfig();
       const base = getDefaultObsUrl();
@@ -432,6 +623,7 @@
       }
       els.generatedUrlBox.textContent = buildObsUrl();
       els.previewUrlBox.textContent = buildObsUrl({ preview: '1' });
+      renderLivePreview(cfg);
     }
 
     async function copyText(text, label) {
@@ -450,6 +642,16 @@
       }
     });
 
+    els.togglePreviewTelopBtn.addEventListener('click', () => {
+      pvShowTelop = !pvShowTelop;
+      renderLivePreview(readConfig());
+    });
+
+    els.cyclePreviewChipBtn.addEventListener('click', () => {
+      pvChipIdx += 1;
+      renderLivePreview(readConfig());
+    });
+
     els.copyObsUrlBtn.addEventListener('click', () => {
       copyText(buildObsUrl(), 'OBS用URL');
     });
@@ -460,6 +662,8 @@
 
     els.resetBtn.addEventListener('click', () => {
       applyConfig(DEFAULTS);
+      pvShowTelop = false;
+      pvChipIdx = 0;
       refreshUrls();
       els.copiedMsg.textContent = '初期値に戻しました。';
     });
