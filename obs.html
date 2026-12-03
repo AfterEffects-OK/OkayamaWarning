@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OBS 岡山県 気象・災害速報テロップ</title>
+  <title>OBS 岡山県 気象・災害オーバーレイ</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Yusei+Magic&display=swap" rel="stylesheet" />
@@ -87,19 +87,31 @@
         0 0 2px rgba(0, 0, 0, 0.95);
     }
 
-    /* 常時表示用のコンパクト市町村チップ（解除済みは非表示） */
+    /* 現在発表中の警報・注意報（解除済みは非表示）のコンパクト一覧 */
     .active-strip-wrap {
       display: flex;
       flex-direction: column;
       gap: 6px;
-      max-width: 680px;
+      max-width: 720px;
+    }
+    .active-header {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      width: fit-content;
+      padding: 3px 9px;
+      border-radius: 4px;
+      background: rgba(15, 23, 42, 0.78);
+      font-size: 11px;
+      color: #e5e7eb;
+      letter-spacing: 0.03em;
     }
     .city-chip {
       display: inline-flex;
       align-items: center;
       flex-wrap: wrap;
       gap: 6px;
-      background: rgba(17, 24, 39, 0.82);
+      background: rgba(17, 24, 39, 0.84);
       border-left: 4px solid #ef4444;
       border-radius: 4px;
       padding: 5px 10px;
@@ -156,7 +168,7 @@
     const minSeismic = Number(params.get('minSeismic') || '3');
     const position = params.get('position') || 'top'; // 'top' または 'bottom'
     const telopDurationSec = Number(params.get('duration') || '12');
-    const hideActiveStrip = params.get('hideActive') === '1'; // ?hideActive=1 で速報テロップ専用にできる
+    const hideActiveStrip = params.get('hideActive') === '1';
     const isPreview = params.get('preview') === '1';
 
     const allowedCategories = new Set(
@@ -223,14 +235,13 @@
       return '気象警報';
     }
 
-    /**
-     * テロップ用に不要な説明文を省き、核心の1行テキストだけを生成する
-     */
     function buildCompactTelopText(item) {
       const cat = item.category || 'warning';
 
       if (cat === 'earthquake') {
-        const maxLabel = item.maxSeismicLabel ? `岡山県 最大震度${item.maxSeismicLabel}` : (item.title || '岡山県 震度情報');
+        const maxLabel = item.maxSeismicLabel
+          ? `岡山県 最大震度${item.maxSeismicLabel}`
+          : (item.title || '岡山県 震度情報');
         if (Array.isArray(item.cities) && item.cities.length > 0) {
           const filteredCities = targetCity !== 'ALL'
             ? item.cities.filter(c => c.code === targetCity)
@@ -281,8 +292,12 @@
     }
 
     function renderActiveStrip(activeList) {
-      if (hideActiveStrip) return;
+      if (hideActiveStrip) {
+        activeStripWrapEl.innerHTML = '';
+        return;
+      }
 
+      // 解除フラグON（released === true）または有効種別なしは表示から除外
       const visibleCities = (Array.isArray(activeList) ? activeList : []).filter(city => {
         const isReleased = Boolean(city.released) || !Array.isArray(city.kinds) || city.kinds.length === 0;
         if (isReleased) return false;
@@ -294,7 +309,7 @@
         return;
       }
 
-      activeStripWrapEl.innerHTML = visibleCities.slice(0, 8).map(city => {
+      const chipsHtml = visibleCities.slice(0, 10).map(city => {
         const pills = city.kinds.map(kindName => {
           const isWarn = kindName.includes('警報') && !kindName.includes('注意報');
           const cls = isWarn ? 'kind-pill warn' : 'kind-pill';
@@ -308,6 +323,11 @@
           </div>
         `;
       }).join('');
+
+      activeStripWrapEl.innerHTML = `
+        <div class="active-header">現在発表中の警報・注意報（解除済み非表示）</div>
+        ${chipsHtml}
+      `;
     }
 
     function escapeHtml(str) {
@@ -358,6 +378,26 @@
     }
 
     if (isPreview) {
+      renderActiveStrip([
+        {
+          code: '3310000',
+          areaName: '岡山市',
+          kinds: ['大雨警報', '洪水注意報'],
+          released: false
+        },
+        {
+          code: '3320200',
+          areaName: '倉敷市',
+          kinds: ['強風注意報'],
+          released: false
+        },
+        {
+          code: '3320800',
+          areaName: '総社市',
+          kinds: [],
+          released: true
+        }
+      ]);
       showNewsTelop({
         category: 'warning',
         title: '岡山市：大雨警報',
