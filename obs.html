@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OBS 岡山県 気象・災害オーバーレイ</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@700&family=Yusei+Magic&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: transparent;
+      color: #f9fafb;
+      font-family: "Yusei Magic", -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+      overflow: hidden;
+    }
+    .overlay-root {
+      width: 100%;
+      height: 100%;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 10px;
+    }
+    .overlay-root.pos-bottom {
+      justify-content: flex-end;
+    }
+    .popup-banner {
+      display: none;
+      background: rgba(15, 23, 42, 0.92);
+      border: 2px solid #f59e0b;
+      border-left: 8px solid #ef4444;
+      border-radius: 10px;
+      padding: 12px 16px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      animation: popIn 0.25s ease-out;
+    }
+    .popup-banner.show {
+      display: block;
+    }
+    .popup-banner.cat-landslide {
+      border-left-color: #dc2626;
+      border-color: #fca5a5;
+    }
+    .popup-banner.cat-earthquake {
+      border-left-color: #8b5cf6;
+      border-color: #c4b5fd;
+    }
+    .popup-tag {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: bold;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: #dc2626;
+      color: #ffffff;
+      margin-right: 8px;
+    }
+    .popup-tag.eq {
+      background: #7c3aed;
+    }
+    .popup-title {
+      font-family: "Kaisei Decol", sans-serif;
+      font-size: 20px;
+      margin: 4px 0;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8);
+    }
+    .popup-summary {
+      font-size: 14px;
+      color: #e5e7eb;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .active-strip-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-width: 680px;
+    }
+    .city-chip {
+      display: inline-flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: rgba(17, 24, 39, 0.84);
+      border-left: 4px solid #ef4444;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 13px;
+      width: fit-content;
+      max-width: 100%;
+    }
+    .city-name {
+      font-weight: bold;
+      color: #ffffff;
+    }
+    .kind-pill {
+      padding: 1px 7px;
+      border-radius: 4px;
+      font-size: 12px;
+      color: #ffffff;
+      background: #d97706;
+    }
+    .kind-pill.warn {
+      background: #dc2626;
+    }
+    @keyframes popIn {
+      from {
+        opacity: 0;
+        transform: translateY(-8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="overlayRoot" class="overlay-root">
+    <div id="popupBanner" class="popup-banner">
+      <div>
+        <span id="popupTag" class="popup-tag">警報・注意報</span>
+        <span id="popupTime" style="font-size:12px; color:#9ca3af;"></span>
+      </div>
+      <div id="popupTitle" class="popup-title"></div>
+      <div id="popupSummary" class="popup-summary"></div>
+    </div>
+
+    <div id="activeStripWrap" class="active-strip-wrap"></div>
+  </div>
+
+  <script>
+    // デプロイしたGAS WebアプリのURLに書き換えてください
+    const GAS_ENDPOINT_URL = 'YOUR_GAS_WEB_APP_URL';
+
+    const POLL_INTERVAL_MS = 60 * 1000;
+    const POPUP_DURATION_MS = 12 * 1000;
+    const SEEN_OBS_KEY = 'okayama_obs_seen_ids_v1';
+
+    const params = new URLSearchParams(window.location.search);
+    const targetCity = params.get('city') || 'ALL';
+    const minSeismic = Number(params.get('minSeismic') || '3');
+    const position = params.get('position') || 'top'; // 'top' または 'bottom'
+    const allowedCategories = new Set(
+      (params.get('cat') || 'warning,landslide,earthquake')
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean)
+    );
+
+    const overlayRootEl = document.getElementById('overlayRoot');
+    const popupBannerEl = document.getElementById('popupBanner');
+    const popupTagEl = document.getElementById('popupTag');
+    const popupTimeEl = document.getElementById('popupTime');
+    const popupTitleEl = document.getElementById('popupTitle');
+    const popupSummaryEl = document.getElementById('popupSummary');
+    const activeStripWrapEl = document.getElementById('activeStripWrap');
+
+    if (position === 'bottom') {
+      overlayRootEl.classList.add('pos-bottom');
+    }
+
+    let popupTimer = null;
+
+    function getSeenSet() {
+      try {
+        const raw = localStorage.getItem(SEEN_OBS_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return new Set(Array.isArray(arr) ? arr : []);
+      } catch (e) {
+        return new Set();
+      }
+    }
+
+    function saveSeenSet(set) {
+      localStorage.setItem(SEEN_OBS_KEY, JSON.stringify(Array.from(set).slice(-300)));
+    }
+
+    function matchesCity(itemOrCity) {
+      if (!targetCity || targetCity === 'ALL') return true;
+      if (itemOrCity.code) {
+        return itemOrCity.code === targetCity || itemOrCity.code === '3300000';
+      }
+      if (Array.isArray(itemOrCity.cities) && itemOrCity.cities.length > 0) {
+        return itemOrCity.cities.some(c => c.code === targetCity || c.code === '3300000');
+      }
+      return true;
+    }
+
+    function matchesAlertFilter(item) {
+      const cat = item.category || 'warning';
+      if (!allowedCategories.has(cat)) return false;
+      if (cat === 'earthquake') {
+        const score = Number(item.maxSeismicScore) || 0;
+        if (score < minSeismic) return false;
+      }
+      return matchesCity(item);
+    }
+
+    function getCategoryLabel(cat) {
+      if (cat === 'earthquake') return '震度情報';
+      if (cat === 'landslide') return '土砂災害警戒情報';
+      return '警報・注意報';
+    }
+
+    function showPopup(item) {
+      const cat = item.category || 'warning';
+      const label = getCategoryLabel(cat);
+      const seismicText = (cat === 'earthquake' && item.maxSeismicLabel)
+        ? `（最大震度${item.maxSeismicLabel}）`
+        : '';
+
+      popupBannerEl.className = 'popup-banner show cat-' + cat;
+      popupTagEl.className = cat === 'earthquake' ? 'popup-tag eq' : 'popup-tag';
+      popupTagEl.textContent = label + seismicText;
+      popupTimeEl.textContent = item.updated || '';
+      popupTitleEl.textContent = item.title || '岡山県 気象・災害情報';
+      popupSummaryEl.textContent = item.summary || '';
+
+      if (popupTimer) clearTimeout(popupTimer);
+      popupTimer = setTimeout(() => {
+        popupBannerEl.classList.remove('show');
+      }, POPUP_DURATION_MS);
+    }
+
+    function renderActiveStrip(activeList) {
+      // 解除フラグON（released === true）または種別空のものは表示から除外
+      const visibleCities = (Array.isArray(activeList) ? activeList : []).filter(city => {
+        const isReleased = Boolean(city.released) || !Array.isArray(city.kinds) || city.kinds.length === 0;
+        if (isReleased) return false;
+        return matchesCity(city);
+      });
+
+      if (visibleCities.length === 0) {
+        activeStripWrapEl.innerHTML = '';
+        return;
+      }
+
+      activeStripWrapEl.innerHTML = visibleCities.slice(0, 8).map(city => {
+        const pills = city.kinds.map(kindName => {
+          const isWarn = kindName.includes('警報') && !kindName.includes('注意報');
+          const cls = isWarn ? 'kind-pill warn' : 'kind-pill';
+          return `<span class="${cls}">${escapeHtml(kindName)}</span>`;
+        }).join('');
+
+        return `
+          <div class="city-chip">
+            <span class="city-name">${escapeHtml(city.areaName || '')}</span>
+            ${pills}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    async function pollObsOverlay() {
+      if (!GAS_ENDPOINT_URL || GAS_ENDPOINT_URL === 'YOUR_GAS_WEB_APP_URL') {
+        return;
+      }
+
+      try {
+        const [activeRes, alertsRes] = await Promise.all([
+          fetch(`${GAS_ENDPOINT_URL}?mode=active`, { cache: 'no-store' }),
+          fetch(`${GAS_ENDPOINT_URL}?mode=alerts`, { cache: 'no-store' })
+        ]);
+
+        if (!activeRes.ok || !alertsRes.ok) return;
+
+        const activeJson = await activeRes.json();
+        const alertsJson = await alertsRes.json();
+
+        renderActiveStrip(activeJson);
+
+        const alerts = Array.isArray(alertsJson) ? alertsJson : [];
+        const seenSet = getSeenSet();
+        let latestNewMatch = null;
+
+        for (const item of alerts) {
+          if (!item.id || seenSet.has(item.id)) continue;
+          seenSet.add(item.id);
+          if (matchesAlertFilter(item) && !latestNewMatch) {
+            latestNewMatch = item;
+          }
+        }
+
+        saveSeenSet(seenSet);
+        if (latestNewMatch) {
+          showPopup(latestNewMatch);
+        }
+      } catch (err) {
+        console.error('OBS poll error:', err);
+      }
+    }
+
+    pollObsOverlay();
+    setInterval(pollObsOverlay, POLL_INTERVAL_MS);
+  </script>
+</body>
+</html>
