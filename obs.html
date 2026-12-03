@@ -34,24 +34,29 @@
       justify-content: flex-end;
     }
 
-    /* 背景なし・タグなしのニュース速報テキスト */
+    /* 背景なし・タグなしのニュース速報テキスト（上中央・上部3行分の余白） */
     .telop-bar {
       display: none;
-      width: fit-content;
+      width: 100%;
       max-width: 100%;
-      padding: 4px 2px;
+      margin-top: calc(1.5em * 3);
+      padding: 4px 12px;
       background: transparent;
       border: none;
       box-shadow: none;
+      text-align: center;
       animation: telopSlideIn 0.22s ease-out;
     }
     .telop-bar.show {
       display: block;
     }
     .telop-text {
+      display: inline-block;
+      max-width: 100%;
       font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", Meiryo, sans-serif;
       font-size: 24px;
       font-weight: 700;
+      line-height: 1.5;
       letter-spacing: 0.03em;
       color: #ffffff;
       white-space: nowrap;
