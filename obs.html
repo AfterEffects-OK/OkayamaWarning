@@ -297,6 +297,7 @@
     };
 
     let telopStepTimer = null;
+    let previewCycleTimer = null;
     let rotateTimer = null;
     let rotatableCities = [];
     let latestActiveJson = [];
@@ -304,6 +305,48 @@
     let isTelopActive = false;
     let currentTelopCategory = 'warning';
     let lastAppliedUpdatedAt = -1;
+
+    const SAMPLE_ACTIVE_CITIES = [
+      {
+        code: '3310000',
+        areaName: '岡山市',
+        kinds: ['大雨警報', '洪水注意報'],
+        released: false
+      },
+      {
+        code: '3320200',
+        areaName: '倉敷市',
+        kinds: ['強風注意報'],
+        released: false
+      },
+      {
+        code: '3320800',
+        areaName: '総社市',
+        kinds: [],
+        released: true
+      }
+    ];
+
+    const SAMPLE_EQ_ALERT = {
+      category: 'earthquake',
+      occurredAt: '13:14',
+      maxSeismicLabel: '4',
+      cities: [
+        { areaName: '岡山市北区', kinds: [{ name: '震度4' }] },
+        { areaName: '岡山市中区', kinds: [{ name: '震度4' }] },
+        { areaName: '早島町', kinds: [{ name: '震度4' }] },
+        { areaName: '倉敷市', kinds: [{ name: '震度3' }] },
+        { areaName: '総社市', kinds: [{ name: '震度3' }] }
+      ]
+    };
+
+    const SAMPLE_WARN_ALERT = {
+      category: 'warning',
+      title: '岡山市：大雨警報',
+      cities: [
+        { code: '3310000', areaName: '岡山市', kinds: [{ name: '大雨警報' }, { name: '洪水注意報' }] }
+      ]
+    };
 
     function normalizeHex(raw, fallback) {
       if (!raw) return fallback;
@@ -610,6 +653,10 @@
         clearTimeout(telopStepTimer);
         telopStepTimer = null;
       }
+      if (previewCycleTimer) {
+        clearTimeout(previewCycleTimer);
+        previewCycleTimer = null;
+      }
     }
 
     function fitTwoLinesIfNeeded(useVertical) {
@@ -634,7 +681,7 @@
       requestAnimationFrame(() => fitTwoLinesIfNeeded(useVertical));
     }
 
-    function showNewsTelop(item) {
+    function showNewsTelop(item, onComplete = null) {
       const cat = item.category || 'warning';
       const useVertical = cat === 'earthquake' && runtimeConfig.earthquakeVerticalLeft;
       const chunks = buildTelopChunks(item, useVertical);
@@ -658,6 +705,9 @@
           isTelopActive = false;
           syncChipVisibility();
           startChipRotation();
+          if (typeof onComplete === 'function') {
+            onComplete();
+          }
           return;
         }
         renderTelopChunkText(chunks[idx], useVertical);
@@ -666,6 +716,30 @@
       };
 
       stepNext();
+    }
+
+    function startFullPreviewCycle() {
+      updateRotatableCities(SAMPLE_ACTIVE_CITIES);
+      const chipHoldMs = Math.max(6, Math.min(12, Number(runtimeConfig.rotateSec) || 5)) * 1000;
+
+      const runWarningStep = () => {
+        setDiag('PREVIEW MODE: 警報テロップ', false);
+        showNewsTelop(SAMPLE_WARN_ALERT, () => {
+          setDiag('PREVIEW MODE: 市町村チップ切替', false);
+          previewCycleTimer = setTimeout(runEarthquakeStep, chipHoldMs);
+        });
+      };
+
+      const runEarthquakeStep = () => {
+        setDiag('PREVIEW MODE: 地震テロップ（チャンク送り）', false);
+        showNewsTelop(SAMPLE_EQ_ALERT, runWarningStep);
+      };
+
+      if (isWarnPreview) {
+        runWarningStep();
+      } else {
+        runEarthquakeStep();
+      }
     }
 
     function renderSingleCityChip(city) {
@@ -801,48 +875,7 @@
     }, CONFIG_WATCH_MS);
 
     if (isPreview) {
-      updateRotatableCities([
-        {
-          code: '3310000',
-          areaName: '岡山市',
-          kinds: ['大雨警報', '洪水注意報'],
-          released: false
-        },
-        {
-          code: '3320200',
-          areaName: '倉敷市',
-          kinds: ['強風注意報'],
-          released: false
-        },
-        {
-          code: '3320800',
-          areaName: '総社市',
-          kinds: [],
-          released: true
-        }
-      ]);
-
-      if (isWarnPreview) {
-        showNewsTelop({
-          category: 'warning',
-          title: '岡山市：大雨警報',
-          cities: [{ code: '3310000', areaName: '岡山市', kinds: [{ name: '大雨警報' }, { name: '洪水注意報' }] }]
-        });
-      } else {
-        showNewsTelop({
-          category: 'earthquake',
-          occurredAt: '13:14',
-          maxSeismicLabel: '4',
-          cities: [
-            { areaName: '岡山市北区', kinds: [{ name: '震度4' }] },
-            { areaName: '岡山市中区', kinds: [{ name: '震度4' }] },
-            { areaName: '早島町', kinds: [{ name: '震度4' }] },
-            { areaName: '倉敷市', kinds: [{ name: '震度3' }] },
-            { areaName: '総社市', kinds: [{ name: '震度3' }] }
-          ]
-        });
-      }
-      setDiag('PREVIEW MODE', false);
+      startFullPreviewCycle();
     } else {
       pollObsOverlay();
       setInterval(pollObsOverlay, POLL_INTERVAL_MS);
