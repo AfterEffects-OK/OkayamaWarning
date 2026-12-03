@@ -322,9 +322,10 @@
       cursor: pointer;
     }
 
+    /* リアルタイムプレビュー枠 */
     .preview-stage {
       position: relative;
-      min-height: 280px;
+      min-height: 340px;
       padding: 14px 18px;
       border-radius: 9px;
       border: 1px solid var(--border-control);
@@ -384,6 +385,40 @@
         -2px 0 0 var(--pv-telop-stroke),
         0 2px 0 var(--pv-telop-stroke),
         0 -2px 0 var(--pv-telop-stroke);
+    }
+
+    .pv-telop.is-earthquake-vertical {
+      position: absolute;
+      left: 16px;
+      top: calc(14px + (var(--pv-telop-size) * 1.5 * var(--pv-telop-top-lines)));
+      bottom: 14px;
+      width: auto;
+      max-height: calc(100% - 28px - (var(--pv-telop-size) * 1.5 * var(--pv-telop-top-lines)));
+      margin-top: 0;
+      padding: 6px 4px;
+      text-align: left;
+    }
+
+    .pv-telop.is-earthquake-vertical.show {
+      display: flex;
+      align-items: flex-start;
+    }
+
+    .pv-telop.is-earthquake-vertical .pv-telop-text {
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      max-height: 100%;
+      letter-spacing: 0.06em;
+    }
+
+    .pv-telop.is-earthquake-vertical .num-upright {
+      text-combine-upright: all;
+    }
+
+    .pv-chunk-meta {
+      font-size: 11px;
+      color: var(--accent);
+      min-height: 16px;
     }
 
     .pv-chip-wrap {
@@ -631,6 +666,14 @@
             <span class="acc-chevron">▼</span>
           </button>
           <div class="acc-panel">
+            <div class="toggle-row">
+              <div>
+                <div class="toggle-label">地震テロップを画面左に縦書き表示</div>
+                <div class="toggle-desc">ONにすると地震情報（earthquake）の速報テロップを画面左側に縦書き表示します。</div>
+              </div>
+              <input id="earthquakeVerticalCheck" type="checkbox" checked />
+            </div>
+
             <div class="grid-2">
               <label class="field">
                 <div class="field-top">
@@ -678,16 +721,19 @@
         <section class="acc-card is-open" data-acc>
           <button type="button" class="acc-trigger" aria-expanded="true">
             <span class="acc-left">
-              <h2 class="acc-title">リアルタイムプレビュー</h2>
+              <h2 class="acc-title">リアルタイムプレビュー（塊分割再生）</h2>
               <span class="acc-tag">LIVE PREVIEW</span>
             </span>
             <span class="acc-chevron">▼</span>
           </button>
           <div class="acc-panel">
             <div class="btn-row">
-              <button id="togglePreviewTelopBtn" type="button" class="action-btn secondary">速報テロップ表示テスト（切替）</button>
+              <button id="togglePreviewEqBtn" type="button" class="action-btn secondary">地震塊プレビュー（開始/停止）</button>
+              <button id="nextPreviewChunkBtn" type="button" class="action-btn secondary">次の塊へ</button>
+              <button id="togglePreviewTelopBtn" type="button" class="action-btn secondary">警報テロップ（切替）</button>
               <button id="cyclePreviewChipBtn" type="button" class="action-btn secondary">次の市町村チップへ</button>
             </div>
+            <div id="pvChunkMeta" class="pv-chunk-meta"></div>
 
             <div id="previewStage" class="preview-stage">
               <div id="pvTelop" class="pv-telop">
@@ -712,12 +758,12 @@
             <div class="url-label">固定OBS用 URL（パラメータ不要・設定自動同期）</div>
             <div id="generatedUrlBox" class="url-box"></div>
 
-            <div class="url-label">テスト確認用 URL（?preview=1）</div>
+            <div class="url-label">OBS 地震塊プレビュー用 URL（?preview=1）</div>
             <div id="previewUrlBox" class="url-box"></div>
 
             <div class="btn-row">
               <button id="copyObsUrlBtn" type="button" class="action-btn">固定OBS用URLをコピー</button>
-              <button id="copyPreviewUrlBtn" type="button" class="action-btn secondary">プレビュー用URLをコピー</button>
+              <button id="copyPreviewUrlBtn" type="button" class="action-btn secondary">OBSプレビュー用URLをコピー</button>
             </div>
             <div id="statusMsg" class="status-msg"></div>
           </div>
@@ -754,6 +800,7 @@
       minSeismicButtons: document.getElementById('minSeismicButtons'),
       positionButtons: document.getElementById('positionButtons'),
       showAdvisoryCheck: document.getElementById('showAdvisoryCheck'),
+      earthquakeVerticalCheck: document.getElementById('earthquakeVerticalCheck'),
       chipScaleRange: document.getElementById('chipScaleRange'),
       chipScaleInput: document.getElementById('chipScaleInput'),
       chipScaleBadge: document.getElementById('chipScaleBadge'),
@@ -779,8 +826,11 @@
       previewStage: document.getElementById('previewStage'),
       pvTelop: document.getElementById('pvTelop'),
       pvTelopText: document.getElementById('pvTelopText'),
+      pvChunkMeta: document.getElementById('pvChunkMeta'),
       pvChipWrap: document.getElementById('pvChipWrap'),
       pvChip: document.getElementById('pvChip'),
+      togglePreviewEqBtn: document.getElementById('togglePreviewEqBtn'),
+      nextPreviewChunkBtn: document.getElementById('nextPreviewChunkBtn'),
       togglePreviewTelopBtn: document.getElementById('togglePreviewTelopBtn'),
       cyclePreviewChipBtn: document.getElementById('cyclePreviewChipBtn'),
       generatedUrlBox: document.getElementById('generatedUrlBox'),
@@ -796,9 +846,10 @@
     const DEFAULTS = {
       obsBaseUrl: '',
       city: 'ALL',
-      minSeismic: '3',
+      minSeismic: 3,
       position: 'top',
       showAdvisory: true,
+      earthquakeVerticalLeft: true,
       chipScale: 2,
       chipOffsetY: 25,
       rotateSec: 5,
@@ -819,9 +870,77 @@
       { code: '3320300', areaName: '津山市', kinds: ['雷注意報', '大雨警報'] }
     ];
 
+    const SAMPLE_EQ_EVENT = {
+      category: 'earthquake',
+      occurredAt: '13:14',
+      maxSeismicLabel: '4',
+      cities: [
+        { code: '3310000', areaName: '岡山市北区', kinds: [{ name: '震度4' }] },
+        { code: '3310000', areaName: '岡山市中区', kinds: [{ name: '震度4' }] },
+        { areaName: '早島町', kinds: [{ name: '震度4' }] },
+        { code: '3320200', areaName: '倉敷市', kinds: [{ name: '震度3' }] },
+        { code: '3320800', areaName: '総社市', kinds: [{ name: '震度3' }] }
+      ]
+    };
+
     let state = { ...DEFAULTS };
-    let pvShowTelop = false;
+    let pvTelopMode = 'none'; // 'none' | 'warning' | 'earthquake'
+    let pvChunkIndex = 0;
+    let pvAutoTimer = null;
     let pvChipIdx = 0;
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatVerticalSafeHtml(text) {
+      return escapeHtml(text).replace(/(\d+)/g, '<span class="num-upright">$1</span>');
+    }
+
+    function formatOccurrenceTimeJa(item) {
+      const raw = item.occurredAt || item.time || item.publishedAt || '';
+      const str = String(raw);
+      const match = str.match(/(\d{1,2})\s*[:：時]\s*(\d{1,2})/);
+      if (match) {
+        return `${Number(match[1])}時${Number(match[2]).toString().padStart(2, '0')}分`;
+      }
+      return '13時14分';
+    }
+
+    function normalizeSeismicHeading(rawLabel) {
+      const s = String(rawLabel || '').trim();
+      if (!s) return '震度不明';
+      return s.startsWith('震度') ? s : `震度${s}`;
+    }
+
+    function buildSampleEarthquakeChunks(cfg) {
+      const timeLabel = formatOccurrenceTimeJa(SAMPLE_EQ_EVENT);
+      const introChunk = `${timeLabel}に地震がありました。岡山県内の震度は次のとおりです。`;
+
+      const groupsMap = new Map();
+      for (const c of SAMPLE_EQ_EVENT.cities) {
+        const areaName = String(c.areaName || '').trim();
+        if (!areaName) continue;
+        const rawKind = Array.isArray(c.kinds) && c.kinds[0] ? c.kinds[0].name : '震度4';
+        const heading = normalizeSeismicHeading(rawKind);
+        if (!groupsMap.has(heading)) {
+          groupsMap.set(heading, []);
+        }
+        if (!groupsMap.get(heading).includes(areaName)) {
+          groupsMap.get(heading).push(areaName);
+        }
+      }
+
+      const detailChunks = Array.from(groupsMap.entries()).map(
+        ([heading, areas]) => `${heading}\u3000${areas.join(' ')}`
+      );
+
+      return [introChunk, ...detailChunks];
+    }
 
     function hexToRgba(hex, alpha) {
       const clean = String(hex || '#111827').replace('#', '');
@@ -902,6 +1021,7 @@
         minSeismic: Number(els.minSeismic) || 3,
         position: state.position || 'top',
         showAdvisory: els.showAdvisoryCheck.checked,
+        earthquakeVerticalLeft: els.earthquakeVerticalCheck.checked,
         chipScale: Math.max(0.5, Number(els.chipScaleInput.value) || 2),
         chipOffsetY: Number(els.chipOffsetYInput.value) || 0,
         rotateSec: Math.max(2, Number(els.rotateSecInput.value) || 5),
@@ -922,6 +1042,7 @@
       state = { ...DEFAULTS, ...cfg };
       els.obsBaseUrl.value = state.obsBaseUrl || '';
       els.showAdvisoryCheck.checked = Boolean(state.showAdvisory);
+      els.earthquakeVerticalCheck.checked = state.earthquakeVerticalLeft !== false;
 
       els.chipScaleInput.value = state.chipScale;
       els.chipScaleRange.value = state.chipScale;
@@ -959,7 +1080,25 @@
       els.telopTopLinesBadge.textContent = `${Number(cfg.telopTopLines)}行`;
     }
 
-    function renderLivePreview(cfg) {
+    function stopPreviewAutoTimer() {
+      if (pvAutoTimer) {
+        clearTimeout(pvAutoTimer);
+        pvAutoTimer = null;
+      }
+    }
+
+    function schedulePreviewAutoAdvance(cfg, chunksLength) {
+      stopPreviewAutoTimer();
+      if (pvTelopMode !== 'earthquake' || chunksLength <= 1) return;
+      const totalMs = Math.max(3, cfg.duration) * 1000;
+      const stepMs = Math.max(2200, Math.round(totalMs / chunksLength));
+      pvAutoTimer = setTimeout(() => {
+        pvChunkIndex = (pvChunkIndex + 1) % chunksLength;
+        renderLivePreview(readConfig(), false);
+      }, stepMs);
+    }
+
+    function renderLivePreview(cfg, allowAutoSchedule = true) {
       const stageStyle = els.previewStage.style;
       stageStyle.setProperty('--pv-telop-size', `${cfg.telopSize}px`);
       stageStyle.setProperty('--pv-telop-top-lines', `${cfg.telopTopLines}`);
@@ -976,10 +1115,34 @@
       const cityMatchFn = c => !cfg.city || cfg.city === 'ALL' || c.code === cfg.city;
       const sampleSource = SAMPLE_CITIES.filter(cityMatchFn);
       const baseCity = sampleSource[0] || SAMPLE_CITIES[0];
-      const filteredTelopKinds = baseCity.kinds.filter(k => cfg.showAdvisory || !k.includes('注意報'));
-      const telopKindsText = filteredTelopKinds.length > 0 ? filteredTelopKinds.join(' ') : '大雨警報';
-      els.pvTelopText.textContent = `${baseCity.areaName}に ${telopKindsText} が発表されました`;
-      els.pvTelop.classList.toggle('show', pvShowTelop);
+
+      const isTelopShown = pvTelopMode !== 'none';
+      const isEqVertical = pvTelopMode === 'earthquake' && cfg.earthquakeVerticalLeft;
+
+      if (pvTelopMode === 'earthquake') {
+        const chunks = buildSampleEarthquakeChunks(cfg);
+        const safeIdx = pvChunkIndex % chunks.length;
+        const currentChunk = chunks[safeIdx];
+        els.pvTelop.className = isEqVertical ? 'pv-telop is-earthquake-vertical show' : 'pv-telop show';
+        els.pvTelopText.innerHTML = isEqVertical ? formatVerticalSafeHtml(currentChunk) : escapeHtml(currentChunk);
+        els.pvChunkMeta.textContent = `地震テロップ 塊 ${safeIdx + 1} / ${chunks.length}（${isEqVertical ? '左縦書き' : '横書き'}）`;
+        if (allowAutoSchedule) {
+          schedulePreviewAutoAdvance(cfg, chunks.length);
+        }
+      } else if (pvTelopMode === 'warning') {
+        stopPreviewAutoTimer();
+        const filteredTelopKinds = baseCity.kinds.filter(k => cfg.showAdvisory || !k.includes('注意報'));
+        const telopKindsText = filteredTelopKinds.length > 0 ? filteredTelopKinds.join(' ') : '大雨警報';
+        const warnSentence = `${baseCity.areaName}に ${telopKindsText} が発表されました`;
+        els.pvTelop.className = 'pv-telop show';
+        els.pvTelopText.textContent = warnSentence;
+        els.pvChunkMeta.textContent = '警報テロップ表示中';
+      } else {
+        stopPreviewAutoTimer();
+        els.pvTelop.className = 'pv-telop';
+        els.pvTelopText.textContent = '';
+        els.pvChunkMeta.textContent = 'テロップ非表示（市町村チップ確認中）';
+      }
 
       const visibleChips = (sampleSource.length > 0 ? sampleSource : SAMPLE_CITIES)
         .map(c => ({
@@ -988,7 +1151,7 @@
         }))
         .filter(c => c.kinds.length > 0);
 
-      if (pvShowTelop) {
+      if (isTelopShown) {
         els.pvChipWrap.classList.add('hidden');
         els.pvChip.innerHTML = '';
         return;
@@ -1003,9 +1166,9 @@
       const current = visibleChips[pvChipIdx % visibleChips.length];
       const pills = current.kinds.map(k => {
         const isWarn = k.includes('警報') && !k.includes('注意報');
-        return `<span class="pv-pill ${isWarn ? 'warn' : ''}">${k}</span>`;
+        return `<span class="pv-pill ${isWarn ? 'warn' : ''}">${escapeHtml(k)}</span>`;
       }).join('');
-      els.pvChip.innerHTML = `<span class="pv-city">${current.areaName}</span>${pills}`;
+      els.pvChip.innerHTML = `<span class="pv-city">${escapeHtml(current.areaName)}</span>${pills}`;
     }
 
     function refreshAll(message) {
@@ -1060,6 +1223,7 @@
     [
       els.obsBaseUrl,
       els.showAdvisoryCheck,
+      els.earthquakeVerticalCheck,
       els.rotateSecInput,
       els.chipBgInput,
       els.chipTextInput,
@@ -1072,8 +1236,28 @@
       el.addEventListener('change', () => refreshAll('設定を保存し、OBSへ同期しました。'));
     });
 
+    els.togglePreviewEqBtn.addEventListener('click', () => {
+      if (pvTelopMode === 'earthquake') {
+        pvTelopMode = 'none';
+        pvChunkIndex = 0;
+      } else {
+        pvTelopMode = 'earthquake';
+        pvChunkIndex = 0;
+      }
+      renderLivePreview(readConfig());
+    });
+
+    els.nextPreviewChunkBtn.addEventListener('click', () => {
+      const cfg = readConfig();
+      const chunks = buildSampleEarthquakeChunks(cfg);
+      pvTelopMode = 'earthquake';
+      pvChunkIndex = (pvChunkIndex + 1) % chunks.length;
+      renderLivePreview(cfg);
+    });
+
     els.togglePreviewTelopBtn.addEventListener('click', () => {
-      pvShowTelop = !pvShowTelop;
+      pvTelopMode = pvTelopMode === 'warning' ? 'none' : 'warning';
+      pvChunkIndex = 0;
       renderLivePreview(readConfig());
     });
 
@@ -1088,7 +1272,7 @@
 
     els.copyPreviewUrlBtn.addEventListener('click', () => {
       const baseUrl = getDefaultObsUrl();
-      copyText(`${baseUrl}${baseUrl.includes('?') ? '&' : '?'}preview=1`, 'プレビュー用URL');
+      copyText(`${baseUrl}${baseUrl.includes('?') ? '&' : '?'}preview=1`, 'OBSプレビュー用URL');
     });
 
     els.presetStandardBtn.addEventListener('click', () => {
@@ -1108,7 +1292,8 @@
 
     els.resetBtn.addEventListener('click', () => {
       applyConfig(DEFAULTS);
-      pvShowTelop = false;
+      pvTelopMode = 'none';
+      pvChunkIndex = 0;
       pvChipIdx = 0;
       refreshAll('初期値に戻し、OBSへ同期しました。');
     });
